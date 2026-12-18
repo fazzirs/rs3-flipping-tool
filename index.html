@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flipping Tool · RS3 GE Tracker</title>
+<style>
+  :root{
+    --bg:#0a0f18; --panel:#0e1524; --row:#111a2b; --rowAlt:#0d1422; --rowHover:#162236;
+    --line:#1d2940; --head:#0b111d;
+    --text:#dfe5ef; --muted:#7c879b; --gold:#e3a63a; --goldDim:#caa24a;
+    --green:#49d17f; --greenBg:rgba(73,209,127,.14);
+    --red:#f06565; --redBg:rgba(240,101,101,.14);
+    --bar:#2d6a46; --barTrack:#16233a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 "Inter",system-ui,Arial,sans-serif}
+  header{padding:14px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;border-bottom:1px solid var(--line);background:var(--panel)}
+  h1{font-size:19px;margin:0;font-weight:800;letter-spacing:.3px}
+  h1 i{font-style:normal;color:var(--gold)}
+  .status{font-size:12px;color:var(--muted)}
+  .status b{color:var(--green)}
+  .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--head)}
+  .tbgroup{display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:7px 12px}
+  .tbgroup .tbl{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+  .tbsep{width:1px;height:24px;background:var(--line);margin:0 2px}
+  .fsearch{min-width:170px;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);font-size:13px;outline:none}
+  .fsearch:focus{border-color:var(--gold)}
+  .fnum{display:flex;align-items:center;gap:7px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:6px 10px}
+  .fnum span{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+  .fnum input{width:84px;background:none;border:none;color:var(--text);font-size:13px;outline:none;font-variant-numeric:tabular-nums}
+  /* custom dropdown */
+  .dd{position:relative}
+  .dd-btn{background:none;border:none;color:var(--text);font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px;padding:0}
+  .dd-ar{color:var(--muted);font-size:10px}
+  .dd-menu{position:absolute;top:calc(100% + 10px);left:-12px;min-width:200px;background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:6px;box-shadow:0 14px 34px rgba(0,0,0,.55);display:none;z-index:40;max-height:360px;overflow:auto}
+  .dd.open .dd-menu{display:block}
+  .dd-opt{padding:8px 11px;border-radius:7px;font-size:13px;color:var(--text);cursor:pointer;white-space:nowrap}
+  .dd-opt:hover{background:var(--rowHover)}
+  .dd-opt.sel{color:var(--gold);font-weight:600}
+  .dd-head{padding:8px 11px 3px;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+  .tabs{display:flex;gap:6px;margin-left:auto}
+  .tab{background:var(--bg);border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer}
+  .tab.on{border-color:var(--gold);color:var(--gold)}
+  .summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;padding:16px 20px}
+  .scard{background:var(--row);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .scard .k{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+  .scard .v{font-size:22px;font-weight:800;margin-top:4px;font-variant-numeric:tabular-nums}
+  .scard .v.g{color:var(--green)} .scard .v.r{color:var(--red)}
+  .tradeform{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;padding:4px 20px 16px;border-bottom:1px solid var(--line)}
+  .tradeform label{display:flex;flex-direction:column;gap:3px;font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
+  .btn{background:var(--gold);color:#1a1205;border:none;border-radius:8px;padding:9px 16px;font-weight:700;font-size:13px;cursor:pointer}
+  .btn:hover{filter:brightness(1.08)}
+  .btn2{background:var(--bg);color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:9px 13px;font-size:13px;cursor:pointer}
+  .btn2:hover{border-color:var(--gold);color:var(--gold)}
+  #tradeTable .del{background:none;border:none;color:var(--muted);cursor:pointer;font-size:15px}
+  #tradeTable .del:hover{color:var(--red)}
+  .ring{line-height:0}
+  .ring svg{transform:rotate(-90deg)}
+  .ring-track{fill:none;stroke:var(--line);stroke-width:3}
+  .ring-fg{fill:none;stroke:var(--green);stroke-width:3;stroke-linecap:round;
+    stroke-dasharray:62.83;stroke-dashoffset:0;
+    transition:stroke-dashoffset 6s linear}
+  .controls{display:flex;gap:10px;flex-wrap:wrap;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--panel);align-items:flex-end}
+  .controls label{display:flex;flex-direction:column;gap:3px;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+  input,select{background:var(--bg);border:1px solid var(--line);color:var(--text);border-radius:7px;padding:7px 9px;font-size:13px;outline:none}
+  input:focus,select:focus{border-color:var(--gold)}
+  input[type=search]{min-width:210px}
+  .chk{flex-direction:row;align-items:center;gap:6px;font-size:12px;text-transform:none;letter-spacing:0;color:var(--text);cursor:pointer}
+  .chk input{accent-color:var(--gold)}
+  .wrap{overflow-x:auto}
+  .toolbar,.count,.wrap,.summary,.tradeform,footer{max-width:1080px;margin-left:auto;margin-right:auto;width:100%}
+  header{justify-content:flex-start}
+  .headinner{max-width:1080px;margin:0 auto;width:100%;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  table{width:100%;border-collapse:collapse;min-width:1120px}
+  th,td{padding:8px 11px;text-align:right;white-space:nowrap}
+  thead tr{border-bottom:2px solid var(--gold)}
+  th{position:sticky;top:0;background:var(--head);color:#c3cbda;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;cursor:pointer;user-select:none;z-index:2}
+  th.active{color:var(--gold)}
+  th .ar{opacity:.0;margin-left:3px}
+  th.active .ar{opacity:1}
+  th.l,td.l{text-align:left}
+  tbody tr{border-bottom:1px solid rgba(255,255,255,.035);background:var(--row)}
+  tbody tr:nth-child(even){background:var(--rowAlt)}
+  tbody tr:hover{background:var(--rowHover)}
+  tbody td{padding-top:9px;padding-bottom:9px}
+  td.name{display:flex;align-items:center;gap:9px;min-width:230px}
+  td.name img{width:24px;height:24px;object-fit:contain;flex:none}
+  td.name a{color:var(--gold);text-decoration:none;font-weight:600}
+  td.name a:hover{text-decoration:underline}
+  .star{cursor:pointer;color:#33405a;font-size:15px;width:16px;text-align:center}
+  .star.on{color:var(--gold)}
+  .mono{font-variant-numeric:tabular-nums}
+  .buy .tri{color:var(--green)} .sell .tri{color:var(--red)}
+  .tri{font-size:10px;margin-right:4px}
+  .gp{color:var(--muted);font-size:11px;margin-left:3px}
+  .pill{display:inline-block;padding:3px 10px;border-radius:7px;font-weight:600;font-size:12.5px;font-variant-numeric:tabular-nums;min-width:62px;text-align:center}
+  .pill.g{background:rgba(73,209,127,.13);color:#5fe08f}
+  .pill.r{background:rgba(240,101,101,.13);color:#f58585}
+  .pot{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+  .potbar{height:7px;width:70px;background:var(--barTrack);border-radius:4px;overflow:hidden;flex:none}
+  .potbar>i{display:block;height:100%;background:linear-gradient(90deg,#2f8a56,#49d17f);border-radius:4px}
+  .mut{color:var(--muted)} .neg{color:var(--red)}
+  footer{padding:13px 20px;color:var(--muted);font-size:11.5px;border-top:1px solid var(--line);background:var(--panel)}
+  .count{color:var(--muted);font-size:12px;padding:7px 20px;background:var(--panel)}
+  .loader{padding:40px;text-align:center;color:var(--muted)}
+  tbody tr{cursor:pointer}
+  /* item full page */
+  .itempage{max-width:1080px;margin:0 auto;width:100%}
+  .itembar{padding:14px 22px 0}
+  .backbtn{background:var(--bg);border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer}
+  .backbtn:hover{border-color:var(--gold);color:var(--gold)}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+  .mhead{display:flex;align-items:center;gap:14px;padding:18px 22px;border-bottom:1px solid var(--line)}
+  .mhead img{width:42px;height:42px;object-fit:contain}
+  .mhead h2{margin:0;font-size:20px;color:var(--gold)}
+  .mhead .ex{color:var(--muted);font-size:12px;margin-top:2px}
+  .badge{font-size:10px;text-transform:uppercase;letter-spacing:.5px;padding:3px 8px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+  .mclose{margin-left:auto;background:none;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 11px;cursor:pointer;font-size:16px}
+  .mclose:hover{color:var(--text);border-color:var(--gold)}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
+  .stat{background:var(--panel);padding:12px 16px}
+  .stat .k{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+  .stat .v{font-size:16px;font-weight:700;margin-top:3px;font-variant-numeric:tabular-nums}
+  .stat .v.g{color:var(--green)} .stat .v.r{color:var(--red)}
+  .chartwrap{padding:16px 22px 22px}
+  .chartwrap .ctitle{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px;margin-bottom:8px}
+  .chartwrap svg{width:100%;height:230px;display:block}
+  .cx{stroke:var(--line);stroke-width:1}
+  .cl{fill:none;stroke:var(--gold);stroke-width:2}
+  .cvol{fill:rgba(96,165,250,.35)}
+  .cdot{fill:var(--gold)}
+  .clab{fill:var(--muted);font-size:10px;font-variant-numeric:tabular-nums}
+  .mfoot{padding:0 22px 20px;color:var(--muted);font-size:12px}
+  .mfoot a{color:var(--gold)}
+  .pricecards{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:14px 22px 4px}
+  .pcard{background:var(--row);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .pcard .k{font-size:12px;color:var(--muted)}
+  .pcard .k .sub{font-size:10px;text-transform:uppercase;letter-spacing:.5px;opacity:.7;margin-left:4px}
+  .pcard .pv{font-size:26px;font-weight:800;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+  .pcard .pv.g{color:var(--green)} .pcard .pv.r{color:var(--red)}
+  .pcard .pv .tri{font-size:15px;margin-right:6px}
+  .pcard .pv .gp{font-size:13px;font-weight:500}
+  .pcard .pt{font-size:12px;color:var(--muted)}
+  .ranges{display:flex;gap:4px}
+  .rbtn{background:var(--bg);border:1px solid var(--line);color:var(--muted);border-radius:7px;padding:4px 10px;font-size:12px;cursor:pointer}
+  .rbtn.on{border-color:var(--gold);color:var(--gold)}
+  .relwrap{padding:4px 22px 18px}
+  .related{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:8px}
+  .rcard{background:var(--row);border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center;cursor:pointer;transition:border-color .15s}
+  .rcard:hover{border-color:var(--gold)}
+  .rcard img{width:28px;height:28px;object-fit:contain}
+  .rcard .rn{font-size:12px;color:var(--gold);font-weight:600;margin:5px 0 3px;white-space:normal;line-height:1.2;min-height:28px}
+  .rcard .rp{font-size:12px;color:var(--text);font-variant-numeric:tabular-nums;margin-bottom:5px}
+</style>
+</head>
+<body>
+<header><div class="headinner">
+  <h1>Flipping <i>Tool</i></h1>
+  <div class="ring" title="Next price refresh">
+    <svg width="26" height="26" viewBox="0 0 26 26">
+      <circle class="ring-track" cx="13" cy="13" r="10"></circle>
+      <circle class="ring-fg" id="ringFg" cx="13" cy="13" r="10"></circle>
+    </svg>
+  </div>
+  <div class="status" id="status">Loading…</div>
+  <nav class="tabs">
+    <button class="tab on" id="tabFinder" onclick="showView('finder')">Flip Finder</button>
+    <button class="tab" id="tabTrades" onclick="showView('trades')">My Trades</button>
+  </nav>
+</div></header>
+
+<div id="viewFinder">
+<div class="toolbar">
+  <div class="tbgroup"><span class="tbl">List</span>
+    <div class="dd" id="ddList"></div>
+    <input type="hidden" id="listMode" value="all">
+  </div>
+  <div class="tbgroup"><span class="tbl">Preset</span>
+    <div class="dd" id="ddPreset"></div>
+    <input type="hidden" id="presetSel" value="">
+  </div>
+  <button class="btn2" id="savePreset">+ Save</button>
+  <button class="btn2" id="resetFilters">↺ Reset</button>
+  <span class="tbsep"></span>
+  <input class="fsearch" type="search" id="q" placeholder="Search item…">
+  <div class="fnum"><span>Min margin</span><input type="number" id="minMargin" value="0"></div>
+  <div class="fnum"><span>Min volume</span><input type="number" id="minVol" value="100"></div>
+  <div class="fnum"><span>Min price</span><input type="number" id="minPrice" value="0"></div>
+  <div class="fnum"><span>Max price</span><input type="number" id="maxPrice" value="0" title="0 = no cap"></div>
+</div>
+
+<div class="count" id="count"></div>
+<div class="wrap">
+  <table>
+    <thead><tr>
+      <th class="l" data-k="fav" title="Favorites"></th>
+      <th class="l" data-k="name">Item <span class="ar">▾</span></th>
+      <th data-k="high">Instabuy <span class="ar">▾</span></th>
+      <th data-k="low">Instasell <span class="ar">▾</span></th>
+      <th data-k="gross">Margin <span class="ar">▾</span></th>
+      <th data-k="tax">Tax <span class="ar">▾</span></th>
+      <th class="active" data-k="profit">Profit <span class="ar">▾</span></th>
+      <th data-k="roi">ROI % <span class="ar">▾</span></th>
+      <th data-k="volume">Volume <span class="ar">▾</span></th>
+      <th data-k="limit">Limit <span class="ar">▾</span></th>
+      <th data-k="potential">Potential profit <span class="ar">▾</span></th>
+      <th data-k="last">Last trade <span class="ar">▾</span></th>
+    </tr></thead>
+    <tbody id="rows"><tr><td colspan="12" class="loader">Fetching live Grand Exchange data…</td></tr></tbody>
+  </table>
+</div>
+
+</div><!-- /viewFinder -->
+
+<div id="viewTrades" hidden>
+  <div class="summary" id="summary"></div>
+  <form class="tradeform" id="tradeform" autocomplete="off">
+    <label>Item<input id="tItem" list="itemNames" placeholder="e.g. Blue partyhat" required></label>
+    <label>Quantity<input id="tQty" type="number" min="1" value="1" style="width:90px" required></label>
+    <label>Buy price (each)<input id="tBuy" type="number" min="0" placeholder="bought at" style="width:130px" required></label>
+    <label>Sell price (each)<input id="tSell" type="number" min="0" placeholder="sold for" style="width:130px" required></label>
+    <button type="button" id="tLive" class="btn2" title="Fill buy/sell from current live prices">Use live</button>
+    <button type="submit" class="btn">Add trade</button>
+  </form>
+  <datalist id="itemNames"></datalist>
+  <div class="wrap">
+    <table id="tradeTable">
+      <thead><tr>
+        <th class="l">Item</th><th>Qty</th><th>Buy each</th><th>Sell each</th>
+        <th>Invested</th><th>Tax 2%</th><th>Profit</th><th>ROI %</th><th>Date</th><th></th>
+      </tr></thead>
+      <tbody id="tradeRows"></tbody>
+    </table>
+  </div>
+  <div class="count" id="tradeEmpty" style="display:none">No trades logged yet. Add your first flip above.</div>
+</div>
+
+<div id="viewItem" hidden></div>
+
+<footer>
+  Live data from the official RuneScape Wiki prices API (<code>prices.runescape.wiki</code>). Prices refresh every 6s.
+  Profit = Margin − 2% RS3 seller tax (items under 50gp &amp; bonds exempt). ROI is profit over buy price. Potential profit = profit × buy limit (per 4h). Click ★ to favorite · click a header to sort. Personal use.
+</footer>
+
+<script>
+const API="https://prices.runescape.wiki/api/v2/rs";
+const IMG=n=>"https://runescape.wiki/w/Special:FilePath/"+encodeURIComponent((n||"").replace(/ /g,"_"));
+const WIKI=n=>"https://runescape.wiki/w/"+encodeURIComponent((n||"").replace(/ /g,"_"));
+
+let MAP={},LATEST={},VOLUMES={},items=[];
+let sortKey="profit",sortDir=-1;
+let presetFilter=null;
+let FAV=new Set(JSON.parse(localStorage.getItem("rs3flip_fav")||"[]"));
+
+const gp=n=>n==null?"—":n.toLocaleString("en-US");
+const NAME_COLORS={red:"#e65151",blue:"#5b8dff",green:"#46cf6d",yellow:"#e6cf42",white:"#eef1f6",purple:"#b366e6",black:"#aab2c0",orange:"#e68a3c",pink:"#ef79ba",crimson:"#dd3f63",silver:"#c6cedb",gold:"#e3a63a",brown:"#bb8457",grey:"#aab2c0",gray:"#aab2c0",teal:"#39c6b2",cyan:"#45c8e0",lime:"#86d93c",maroon:"#c0506a"};
+function nameColor(n){const w=n.toLowerCase().split(/[^a-z]+/);for(const c in NAME_COLORS)if(w.includes(c))return NAME_COLORS[c];return "var(--gold)";}
+const abbr=n=>{
+  if(n==null)return "—";
+  const s=n<0?"-":""; n=Math.abs(n);
+  let v;
+  if(n>=1e9)v=(n/1e9).toFixed(2)+"b";
+  else if(n>=1e6)v=(n/1e6).toFixed(2)+"m";
+  else if(n>=1e3)v=(n/1e3).toFixed(1)+"k";
+  else v=Math.round(n).toString();
+  return s+v;
+};
+const ago=t=>{
+  if(!t)return "—";
+  const d=Math.max(0,Math.floor((Date.now()/1000)-t));
+  if(d<60)return d+"s ago";
+  if(d<3600)return Math.floor(d/60)+"m ago";
+  if(d<86400)return Math.floor(d/3600)+"h ago";
+  return Math.floor(d/86400)+"d ago";
+};
+
+async function getJSON(u){const r=await fetch(u,{headers:{Accept:"application/json"}});if(!r.ok)throw new Error(u+" -> "+r.status);return r.json();}
+
+async function loadStatic(){
+  const [map,vol]=await Promise.all([getJSON(API+"/mapping"),getJSON(API+"/volumes")]);
+  MAP={}; for(const it of map)MAP[it.id]=it;
+  VOLUMES=vol.data||{};
+}
+async function loadLatest(){const r=await getJSON(API+"/latest");LATEST=r.data||{};}
+
+function build(){
+  items=[];
+  for(const id in LATEST){
+    const m=MAP[id]; if(!m)continue;
+    const p=LATEST[id];
+    if(p.high==null||p.low==null)continue;
+    const high=p.high,low=p.low;
+    const gross=high-low;
+    const tax=high>=50?Math.floor(high*0.02):0;
+    const profit=gross-tax;
+    const roi=low>0?profit/low*100:0;
+    const limit=m.limit||0;
+    items.push({
+      id:+id,name:m.name,icon:m.icon||m.name+".png",members:!!m.members,
+      high,low,gross,tax,profit,roi,
+      volume:VOLUMES[id]!=null?VOLUMES[id]:0,
+      limit,potential:profit*(limit||0),
+      alchProfit:(m.highalch||0)-low,
+      last:Math.max(p.highTime||0,p.lowTime||0)
+    });
+  }
+  render();
+}
+
+function render(){
+  const q=document.getElementById("q").value.trim().toLowerCase();
+  const minMargin=+document.getElementById("minMargin").value||0;
+  const minVol=+document.getElementById("minVol").value||0;
+  const minPrice=+document.getElementById("minPrice").value||0;
+  const maxPrice=+document.getElementById("maxPrice").value||0;
+  const lm=document.getElementById("listMode").value;
+
+  let list=items.filter(it=>{
+    if(lm==="fav"&&!FAV.has(it.id))return false;
+    if(lm==="members"&&!it.members)return false;
+    if(lm==="f2p"&&it.members)return false;
+    if(q&&!it.name.toLowerCase().includes(q))return false;
+    if(it.profit<minMargin)return false;
+    if(it.volume<minVol)return false;
+    if(it.low<minPrice)return false;
+    if(maxPrice>0&&it.low>maxPrice)return false;
+    if(presetFilter){
+      if(presetFilter.maxSpread&&it.low>0&&it.high>it.low*presetFilter.maxSpread)return false;
+      if(presetFilter.alchOnly&&!(it.alchProfit>0))return false;
+    }
+    return true;
+  });
+
+  list.sort((a,b)=>{
+    if(sortKey==="fav"){return sortDir*((FAV.has(a.id)?1:0)-(FAV.has(b.id)?1:0));}
+    if(sortKey==="name")return sortDir*a.name.localeCompare(b.name);
+    return sortDir*((a[sortKey]||0)-(b[sortKey]||0));
+  });
+
+  const top=list.slice(0,300);
+  const maxPot=Math.max(1,...top.map(t=>t.potential>0?t.potential:0));
+
+  document.getElementById("rows").innerHTML=top.map(it=>{
+    const pw=it.potential>0?Math.max(2,Math.round(it.potential/maxPot*100)):0;
+    return `<tr data-id="${it.id}">
+      <td class="l"><span class="star ${FAV.has(it.id)?'on':''}" data-id="${it.id}">${FAV.has(it.id)?'★':'☆'}</span></td>
+      <td class="name l"><img loading="lazy" src="${IMG(it.icon)}" onerror="this.style.visibility='hidden'">
+        <a style="color:${nameColor(it.name)}">${it.name}</a></td>
+      <td class="mono buy"><span class="tri">▲</span>${gp(it.high)}<span class="gp">gp</span></td>
+      <td class="mono sell"><span class="tri">▼</span>${gp(it.low)}<span class="gp">gp</span></td>
+      <td class="mono">${abbr(it.gross)}</td>
+      <td class="mono mut">${it.tax?'-'+abbr(it.tax):'0'}</td>
+      <td><span class="pill ${it.profit>=0?'g':'r'}">${it.profit>=0?'+':''}${abbr(it.profit)}</span></td>
+      <td><span class="pill ${it.roi>=0?'g':'r'}">${it.roi>=0?'+':''}${it.roi.toFixed(1)}%</span></td>
+      <td class="mono">${abbr(it.volume)}</td>
+      <td class="mono mut">${it.limit?gp(it.limit):'—'}</td>
+      <td><div class="pot"><span class="mono ${it.potential>0?'':'mut'}">${abbr(it.potential)}</span><span class="potbar"><i style="width:${pw}%"></i></span></div></td>
+      <td class="mono mut">${ago(it.last)}</td>
+    </tr>`;
+  }).join("");
+
+  document.getElementById("count").textContent=`${list.length.toLocaleString()} items match · showing top ${top.length}`;
+}
+
+document.getElementById("rows").addEventListener("click",e=>{
+  const s=e.target.closest(".star");
+  if(s){
+    const id=+s.dataset.id;
+    if(FAV.has(id))FAV.delete(id);else FAV.add(id);
+    localStorage.setItem("rs3flip_fav",JSON.stringify([...FAV]));
+    render(); return;
+  }
+  const tr=e.target.closest("tr[data-id]");
+  if(tr)openDetail(+tr.dataset.id);
+});
+
+document.querySelectorAll("th").forEach(th=>th.addEventListener("click",()=>{
+  const k=th.dataset.k;
+  if(sortKey===k)sortDir*=-1;else{sortKey=k;sortDir=(k==="name")?1:-1;}
+  document.querySelectorAll("th").forEach(t=>t.classList.toggle("active",t===th));
+  render();
+}));
+["q","minMargin","minVol","minPrice","maxPrice"].forEach(id=>
+  document.getElementById(id).addEventListener("input",render));
+
+/* ---------- presets & reset ---------- */
+const DEFAULTS={q:"",minMargin:"0",minVol:"100",minPrice:"0",maxPrice:"0",listMode:"all"};
+// built-in curated presets (each overrides only the fields it lists)
+// presets mirroring rs3.exchange (filters + sort + _pf extra guards).
+// _pf.maxSpread drops bad/illiquid ticks where instabuy > instasell*N (data noise).
+// _pf.alchOnly keeps only items that are actually alch-profitable.
+const BUILTIN={
+  "High Volume Profit":{minVol:"5000",minPrice:"1000",minMargin:"1000",sort:"profit",_pf:{maxSpread:4}},
+  "High Volume High ROI":{minVol:"5000",minPrice:"10000",minMargin:"1000",sort:"roi",_pf:{maxSpread:3}},
+  "Big Ticket":{minPrice:"10000000",minVol:"5",sort:"profit",_pf:{maxSpread:4}},
+  "Big Ticket High ROI":{minPrice:"10000000",minVol:"5",minMargin:"1000",sort:"roi",_pf:{maxSpread:3}},
+  "F2P Items":{listMode:"f2p",minVol:"100",minMargin:"100",sort:"profit",_pf:{maxSpread:4}},
+  "Most Traded":{minMargin:"0",sort:"volume"},
+  "High Alch Profit":{minVol:"100",minPrice:"100",sort:"alchProfit",_pf:{alchOnly:true,maxSpread:4}}
+};
+let PRESETS=JSON.parse(localStorage.getItem("rs3flip_presets")||"{}");
+
+/* custom dropdown component */
+function renderDD(ddId,hiddenId,opts,onPick){
+  const dd=document.getElementById(ddId),hidden=document.getElementById(hiddenId);
+  const cur=opts.find(o=>!o.head&&o.v===hidden.value)||opts.find(o=>!o.head);
+  dd.innerHTML=`<button type="button" class="dd-btn">${cur?cur.label:""}<span class="dd-ar">▾</span></button>
+    <div class="dd-menu">${opts.map(o=>o.head?`<div class="dd-head">${o.head}</div>`:`<div class="dd-opt${o.v===hidden.value?' sel':''}" data-v="${o.v}">${o.label}</div>`).join("")}</div>`;
+  dd.querySelector(".dd-btn").onclick=e=>{e.stopPropagation();const open=dd.classList.contains("open");document.querySelectorAll(".dd.open").forEach(x=>x.classList.remove("open"));dd.classList.toggle("open",!open);};
+  dd.querySelectorAll(".dd-opt").forEach(el=>el.onclick=()=>{hidden.value=el.dataset.v;dd.classList.remove("open");syncDD(ddId,hiddenId,opts);onPick(el.dataset.v);});
+}
+function syncDD(ddId,hiddenId,opts){
+  const dd=document.getElementById(ddId),hidden=document.getElementById(hiddenId);
+  const cur=opts.find(o=>!o.head&&o.v===hidden.value)||opts.find(o=>!o.head);
+  const btn=dd.querySelector(".dd-btn"); if(btn&&cur)btn.childNodes[0].nodeValue=cur.label;
+  dd.querySelectorAll(".dd-opt").forEach(el=>el.classList.toggle("sel",el.dataset.v===hidden.value));
+}
+document.addEventListener("click",()=>document.querySelectorAll(".dd.open").forEach(x=>x.classList.remove("open")));
+
+const LIST_OPTS=[{v:"all",label:"Full Catalog"},{v:"fav",label:"Favorites"},{v:"members",label:"Members only"},{v:"f2p",label:"Free to play"}];
+renderDD("ddList","listMode",LIST_OPTS,()=>render());
+
+const PRESET_ICONS={"High Volume Profit":"📊","High Volume High ROI":"📈","Big Ticket":"💎","Big Ticket High ROI":"💰","F2P Items":"⭐","Most Traded":"🔥","High Alch Profit":"✨"};
+function presetOpts(){
+  const o=[{v:"",label:"📄 All Items"},{head:"Flipping"}];
+  for(const n in BUILTIN)o.push({v:n,label:(PRESET_ICONS[n]||"•")+" "+n});
+  const mine=Object.keys(PRESETS);
+  if(mine.length){o.push({head:"My presets"});mine.forEach(n=>o.push({v:n,label:"🔖 "+n}));}
+  return o;
+}
+function initPresetDD(){renderDD("ddPreset","presetSel",presetOpts(),v=>applyFilters(v?(BUILTIN[v]||PRESETS[v]):DEFAULTS));}
+initPresetDD();
+
+function currentFilters(){const o={};for(const k in DEFAULTS)o[k]=document.getElementById(k).value;return o;}
+function applyFilters(f){
+  for(const k in DEFAULTS)document.getElementById(k).value=(f&&f[k]!=null)?f[k]:DEFAULTS[k];
+  presetFilter=(f&&f._pf)||null;
+  sortKey=(f&&f.sort)?f.sort:"profit"; sortDir=-1;
+  document.querySelectorAll("th").forEach(t=>t.classList.toggle("active",t.dataset.k===sortKey));
+  syncDD("ddList","listMode",LIST_OPTS); render();
+}
+document.getElementById("savePreset").addEventListener("click",()=>{
+  const name=prompt("Name this preset:"); if(!name)return;
+  PRESETS[name]=currentFilters();
+  localStorage.setItem("rs3flip_presets",JSON.stringify(PRESETS));
+  document.getElementById("presetSel").value=name; initPresetDD();
+});
+document.getElementById("resetFilters").addEventListener("click",()=>{
+  applyFilters(DEFAULTS);
+  document.getElementById("presetSel").value=""; syncDD("ddPreset","presetSel",presetOpts());
+});
+
+function setStatus(){document.getElementById("status").innerHTML=`<b>Live</b> · updated ${new Date().toLocaleTimeString()} · source: RuneScape Wiki`;}
+
+/* ---------- views ---------- */
+function showView(v){
+  document.getElementById("viewFinder").hidden=(v!=="finder");
+  document.getElementById("viewTrades").hidden=(v!=="trades");
+  document.getElementById("viewItem").hidden=(v!=="item");
+  document.getElementById("tabFinder").classList.toggle("on",v==="finder");
+  document.getElementById("tabTrades").classList.toggle("on",v==="trades");
+  if(v==="trades")renderTrades();
+  window.scrollTo(0,0);
+}
+
+/* ---------- trade journal ---------- */
+let TRADES=JSON.parse(localStorage.getItem("rs3flip_trades")||"[]");
+function saveTrades(){localStorage.setItem("rs3flip_trades",JSON.stringify(TRADES));}
+
+function tradeCalc(t){
+  const invested=t.buy*t.qty;
+  const revenue=t.sell*t.qty;
+  const tax=(t.sell>=50?Math.floor(t.sell*0.02):0)*t.qty;
+  const profit=revenue-invested-tax;
+  const roi=invested>0?profit/invested*100:0;
+  return {invested,revenue,tax,profit,roi};
+}
+
+document.getElementById("tradeform").addEventListener("submit",e=>{
+  e.preventDefault();
+  const item=document.getElementById("tItem").value.trim();
+  const qty=+document.getElementById("tQty").value||0;
+  const buy=+document.getElementById("tBuy").value||0;
+  const sell=+document.getElementById("tSell").value||0;
+  if(!item||qty<1)return;
+  TRADES.unshift({item,qty,buy,sell,ts:Date.now()});
+  saveTrades();
+  document.getElementById("tBuy").value="";document.getElementById("tSell").value="";
+  document.getElementById("tQty").value="1";document.getElementById("tItem").value="";
+  renderTrades();
+});
+
+document.getElementById("tLive").addEventListener("click",()=>{
+  const name=document.getElementById("tItem").value.trim().toLowerCase();
+  if(!name)return;
+  const it=items.find(x=>x.name.toLowerCase()===name)||items.find(x=>x.name.toLowerCase().includes(name));
+  if(it){document.getElementById("tBuy").value=it.low;document.getElementById("tSell").value=it.high;
+    document.getElementById("tItem").value=it.name;}
+});
+
+function renderTrades(){
+  const tb=document.getElementById("tradeRows");
+  document.getElementById("tradeEmpty").style.display=TRADES.length?"none":"block";
+  tb.innerHTML=TRADES.map((t,i)=>{
+    const c=tradeCalc(t);
+    const d=new Date(t.ts);
+    return `<tr>
+      <td class="l">${t.item}</td>
+      <td class="mono">${gp(t.qty)}</td>
+      <td class="mono">${gp(t.buy)}</td>
+      <td class="mono">${gp(t.sell)}</td>
+      <td class="mono">${abbr(c.invested)}</td>
+      <td class="mono mut">${c.tax?'-'+abbr(c.tax):'0'}</td>
+      <td><span class="pill ${c.profit>=0?'g':'r'}">${c.profit>=0?'+':''}${abbr(c.profit)}</span></td>
+      <td><span class="pill ${c.roi>=0?'g':'r'}">${c.roi>=0?'+':''}${c.roi.toFixed(1)}%</span></td>
+      <td class="mono mut">${(d.getMonth()+1)+'/'+d.getDate()+' '+d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</td>
+      <td><button class="del" data-i="${i}" title="Delete">✕</button></td>
+    </tr>`;
+  }).join("");
+
+  let tProfit=0,tInvested=0,best=null;
+  for(const t of TRADES){const c=tradeCalc(t);tProfit+=c.profit;tInvested+=c.invested;if(!best||c.profit>tradeCalc(best).profit)best=t;}
+  const sc=(k,v,cls)=>`<div class="scard"><div class="k">${k}</div><div class="v ${cls||''}">${v}</div></div>`;
+  document.getElementById("summary").innerHTML=
+    sc("Total profit",(tProfit>=0?'+':'')+abbr(tProfit)+" gp",tProfit>=0?"g":"r")+
+    sc("Total invested",abbr(tInvested)+" gp")+
+    sc("Trades logged",TRADES.length)+
+    sc("Best flip",best?abbr(tradeCalc(best).profit)+" gp":"—","g")+
+    sc("Avg ROI",TRADES.length?((TRADES.reduce((s,t)=>s+tradeCalc(t).roi,0)/TRADES.length).toFixed(1)+"%"):"—");
+}
+
+document.getElementById("tradeRows").addEventListener("click",e=>{
+  const b=e.target.closest(".del");if(!b)return;
+  TRADES.splice(+b.dataset.i,1);saveTrades();renderTrades();
+});
+
+/* ---------- item detail (full page) ---------- */
+const itemView=document.getElementById("viewItem");
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!itemView.hidden)closeDetail();});
+function closeDetail(){showView("finder");}
+itemView.addEventListener("click",e=>{const r=e.target.closest(".rcard");if(r)openDetail(+r.dataset.id);});
+
+function statCell(k,v,cls){return `<div class="stat"><div class="k">${k}</div><div class="v ${cls||''}">${v}</div></div>`;}
+
+let DET={id:null,all:[],range:"1M"};
+const RANGES={"1W":7,"1M":30,"6M":180,"1Y":365,"All":100000};
+
+function sliceRange(range){
+  const days=RANGES[range]||30;
+  const cut=Date.now()-days*86400000;
+  const f=DET.all.filter(p=>p.timestamp>=cut);
+  return f.length>=2?f:DET.all;
+}
+
+function buildChart(points,range){
+  if(!points||points.length<2)return `<div class="ctitle">No price history available for this item.</div>`;
+  const W=820,H=250,padL=60,padR=14,padT=12,padB=50,volH=42;
+  const prices=points.map(p=>p.price),vols=points.map(p=>p.volume||0);
+  const pMin=Math.min(...prices),pMax=Math.max(...prices),vMax=Math.max(1,...vols);
+  const t0=points[0].timestamp,t1=points[points.length-1].timestamp;
+  const X=t=>padL+((t-t0)/(t1-t0||1))*(W-padL-padR);
+  const Y=p=>{const r=(p-pMin)/((pMax-pMin)||1);return padT+(1-r)*(H-padT-padB-volH);};
+  const line=points.map((p,i)=>(i?"L":"M")+X(p.timestamp).toFixed(1)+" "+Y(p.price).toFixed(1)).join(" ");
+  const bw=Math.max(1,(W-padL-padR)/points.length*0.7);
+  const bars=points.map(p=>{const h=(p.volume||0)/vMax*volH;return `<rect class="cvol" x="${(X(p.timestamp)-bw/2).toFixed(1)}" y="${(H-padB-h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}"/>`;}).join("");
+  const fmtD=ms=>{const d=new Date(ms);return (d.getMonth()+1)+"/"+d.getDate();};
+  const yTicks=[pMax,(pMax+pMin)/2,pMin].map(v=>`<text class="clab" x="${padL-6}" y="${(Y(v)+3).toFixed(1)}" text-anchor="end">${abbr(Math.round(v))}</text><line class="cx" x1="${padL}" y1="${Y(v).toFixed(1)}" x2="${W-padR}" y2="${Y(v).toFixed(1)}"/>`).join("");
+  const n=points.length;
+  const xi=[0,Math.floor(n/3),Math.floor(2*n/3),n-1];
+  const xTicks=xi.map(i=>{const p=points[i];return `<text class="clab" x="${X(p.timestamp).toFixed(1)}" y="${H-padB+30}" text-anchor="middle">${fmtD(p.timestamp)}</text>`;}).join("");
+  const last=points[n-1];
+  const btns=Object.keys(RANGES).map(r=>`<button class="rbtn ${r===range?'on':''}" onclick="setRange('${r}')">${r}</button>`).join("");
+  return `<div class="ctitle">
+      <div class="ranges">${btns}</div>
+      <span>Daily price · volume (blue) · latest ${gp(last.price)} gp</span>
+    </div>
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+      ${yTicks}${bars}<path class="cl" d="${line}"/>
+      <circle class="cdot" cx="${X(last.timestamp).toFixed(1)}" cy="${Y(last.price).toFixed(1)}" r="3.5"/>
+      ${xTicks}
+      <text class="clab" x="${W-padR}" y="${H-padB-volH-2}" text-anchor="end">vol</text>
+    </svg>`;
+}
+
+function setRange(r){
+  DET.range=r;
+  const w=document.getElementById("chartwrap"); if(w)w.innerHTML=buildChart(sliceRange(r),r);
+}
+
+function relatedItems(id){
+  const base=MAP[id]; if(!base)return [];
+  const stop=new Set(["token","rune","armour","armor","body","boots","gloves","helm","cape","scroll","sword","staff","shield","ring","amulet","the","and","of","set"]);
+  const toks=base.name.toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!stop.has(w));
+  if(!toks.length)return [];
+  const scored=[];
+  for(const it of items){
+    if(it.id===id)continue;
+    const n=it.name.toLowerCase(); let s=0;
+    for(const t of toks)if(n.includes(t))s++;
+    if(s>0)scored.push({it,s});
+  }
+  scored.sort((a,b)=>b.s-a.s||b.it.volume-a.it.volume);
+  return scored.slice(0,12).map(x=>x.it);
+}
+
+async function openDetail(id){
+  DET={id,all:[],range:"1M"};
+  const m=MAP[id]||{}; const p=LATEST[id]||{}; const it=items.find(x=>x.id===id)||{};
+  const name=m.name||("Item "+id);
+  const rel=relatedItems(id);
+  const relHtml=rel.length?`<div class="relwrap"><div class="ctitle"><span>Related items</span></div><div class="related">`+
+    rel.map(r=>`<div class="rcard" data-id="${r.id}">
+       <img loading="lazy" src="${IMG(r.icon)}" onerror="this.style.visibility='hidden'">
+       <div class="rn">${r.name}</div>
+       <div class="rp">${gp(r.low)} gp</div>
+       <span class="pill ${r.roi>=0?'g':'r'}" style="font-size:11px">${r.roi>=0?'+':''}${r.roi.toFixed(1)}%</span>
+     </div>`).join("")+`</div></div>`:"";
+  itemView.innerHTML=`
+    <div class="itempage">
+    <div class="itembar"><button class="backbtn" onclick="closeDetail()">← Back to list</button></div>
+    <div class="mhead">
+      <img src="${IMG(m.icon||name+'.png')}" onerror="this.style.visibility='hidden'">
+      <div>
+        <h2>${name}</h2>
+        <div class="ex">${m.examine||""}</div>
+        <div class="ex">Last traded ${ago(it.last)}</div>
+      </div>
+    </div>
+    <div style="padding:10px 22px 0"><span class="badge">${m.members?"Members":"Free to play"}</span>
+      <span class="badge">ID ${id}</span></div>
+    <div class="pricecards">
+      <div class="pcard"><div class="k">Instabuy Price <span class="sub">sell into</span></div>
+        <div class="pv g"><span class="tri">▲</span>${gp(it.high)}<span class="gp">gp</span></div>
+        <div class="pt">${ago(p.highTime)}</div></div>
+      <div class="pcard"><div class="k">Instasell Price <span class="sub">buy at</span></div>
+        <div class="pv r"><span class="tri">▼</span>${gp(it.low)}<span class="gp">gp</span></div>
+        <div class="pt">${ago(p.lowTime)}</div></div>
+    </div>
+    <div class="stats">
+      ${statCell("Margin",abbr(it.gross)+" gp")}
+      ${statCell("Tax 2%",(it.tax?"-"+abbr(it.tax):"0")+" gp")}
+      ${statCell("Profit / item",(it.profit>=0?"+":"")+abbr(it.profit)+" gp",it.profit>=0?"g":"r")}
+      ${statCell("ROI",(it.roi>=0?"+":"")+it.roi.toFixed(1)+"%",it.roi>=0?"g":"r")}
+      ${statCell("Volume (per day)",gp(it.volume))}
+      ${statCell("Buy limit (4h)",it.limit?gp(it.limit):"—")}
+      ${statCell("Limit cost",it.limit?abbr(it.low*it.limit)+" gp":"—")}
+      ${statCell("Potential profit",abbr(it.potential)+" gp",it.potential>0?"g":"")}
+      ${statCell("High alch",m.highalch?gp(m.highalch)+" gp":"—")}
+      ${statCell("Low alch",m.lowalch?gp(m.lowalch)+" gp":"—")}
+      ${statCell("GE value",m.value?gp(m.value)+" gp":"—")}
+      ${statCell("Members",m.members?"Yes":"No")}
+    </div>
+    <div class="chartwrap" id="chartwrap"><div class="ctitle">Loading price history…</div></div>
+    ${relHtml}
+    <div class="mfoot"><a href="${WIKI(name)}" target="_blank" rel="noopener">View on RuneScape Wiki ↗</a></div>
+    </div>`;
+  showView("item");
+  try{
+    const r=await getJSON("https://api.weirdgloop.org/exchange/history/rs/all?id="+id);
+    DET.all=(r[id]||r[String(id)]||[]).map(d=>({price:d.price,volume:d.volume,timestamp:d.timestamp}));
+    document.getElementById("chartwrap").innerHTML=buildChart(sliceRange(DET.range),DET.range);
+  }catch(e){
+    const w=document.getElementById("chartwrap"); if(w)w.innerHTML=`<div class="ctitle neg">Could not load price history.</div>`;
+  }
+}
+
+const CIRC=62.83;
+function resetRing(){
+  const r=document.getElementById("ringFg");
+  r.style.transition="none"; r.style.strokeDashoffset="0";   // full ring
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    r.style.transition="stroke-dashoffset 6s linear";
+    r.style.strokeDashoffset=CIRC;                           // empties over 6s
+  }));
+}
+
+async function init(){
+  try{ await loadStatic(); await loadLatest(); build(); setStatus(); resetRing();
+    document.getElementById("itemNames").innerHTML=Object.values(MAP).map(m=>`<option value="${m.name}">`).join("");
+  }
+  catch(e){
+    document.getElementById("rows").innerHTML=`<tr><td colspan="12" class="loader neg">Could not load data: ${e.message}</td></tr>`;
+    document.getElementById("status").textContent="Error";
+  }
+}
+setInterval(async()=>{try{await loadLatest();build();setStatus();}catch(e){}finally{resetRing();}},6000);
+init();
+</script>
+</body>
+</html>
