@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Flipping Tool · RS3 GE Tracker</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='88'%3E📈%3C/text%3E%3C/svg%3E">
 <style>
   :root{
     --bg:#161a22; --panel:#1e242e; --row:#1c222c; --rowAlt:#20262f; --rowHover:#2a313d;
@@ -189,6 +190,21 @@
   #alertTable td,#alertTable th{padding:9px 12px}
   tr.alertHit{background:rgba(22,199,132,.12)}
   tr.alertHit:hover{background:rgba(22,199,132,.18)}
+  /* feel / small touches */
+  .tico{width:15px;height:15px;object-fit:contain;vertical-align:middle;margin-right:2px}
+  th .ar{opacity:.0;margin-left:3px;font-size:9px;transition:opacity .15s}
+  th:hover .ar{opacity:.5}
+  th.active .ar{opacity:1;color:var(--gold)}
+  tbody tr[data-id]{transition:background .12s}
+  tbody tr[data-id]:hover{box-shadow:inset 3px 0 0 var(--gold)}
+  tbody tr[data-id]:hover .chev{color:var(--gold)}
+  tbody tr[data-id]:hover .name a{text-decoration:underline}
+  .exprow .expbox{animation:expandIn .22s ease}
+  @keyframes expandIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+  .empty{padding:48px 20px;text-align:center;color:var(--muted);font-size:14px}
+  .skel{display:block;height:12px;border-radius:5px;background:linear-gradient(90deg,var(--rowAlt) 25%,var(--rowHover) 50%,var(--rowAlt) 75%);background-size:200% 100%;animation:shimmer 1.3s infinite}
+  @keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+  .skelrow td{padding:11px 11px}
 </style>
 </head>
 <body>
@@ -474,6 +490,15 @@ function render(){
   });
 
   LAST_LIST=list;
+  if(!list.length){
+    const lm=document.getElementById("listMode").value;
+    const msg=lm==="fav"?"No favorites yet. Click the ★ on any item to add it here."
+      :"No items match your filters. Try lowering the minimums or hit Reset.";
+    document.getElementById("rows").innerHTML=`<tr><td colspan="15" class="empty">${msg}</td></tr>`;
+    document.getElementById("count").textContent="0 items match";
+    document.getElementById("loadMore").style.display="none";
+    updateSortArrows(); return;
+  }
   const top=list.slice(0,shownLimit);
   const maxPot=Math.max(1,...top.map(t=>t.potential>0?t.potential:0));
   const maxLiq=Math.max(1,...top.map(t=>t.liquidity||0));
@@ -508,6 +533,7 @@ function render(){
   }).join("");
 
   top.forEach(it=>{if(expanded.has(it.id))fillExpand(it.id);});
+  updateSortArrows();
   document.getElementById("count").textContent=`${list.length.toLocaleString()} items match · showing ${top.length}`;
   const lmBtn=document.getElementById("loadMore");
   if(lmBtn)lmBtn.style.display=list.length>shownLimit?"block":"none";
@@ -528,10 +554,16 @@ document.getElementById("rows").addEventListener("click",e=>{
   if(tr)openDetail(+tr.dataset.id);
 });
 
+function updateSortArrows(){
+  document.querySelectorAll("th").forEach(th=>{
+    const ar=th.querySelector(".ar"); if(!ar)return;
+    if(th.dataset.k===sortKey){th.classList.add("active");ar.textContent=sortDir<0?"▼":"▲";}
+    else{th.classList.remove("active");ar.textContent="▾";}
+  });
+}
 document.querySelectorAll("th").forEach(th=>th.addEventListener("click",()=>{
   const k=th.dataset.k; if(!k)return;
   if(sortKey===k)sortDir*=-1;else{sortKey=k;sortDir=(k==="name")?1:-1;}
-  document.querySelectorAll("th").forEach(t=>t.classList.toggle("active",t===th));
   render();
 }));
 function renderReset(){shownLimit=SETTINGS.pageSize||100;render();}
@@ -644,7 +676,7 @@ function buildTicker(){
     const pct=i.change24h!=null?i.change24h:i.roi; // real 24h move if we have it, else flip ROI
     const up=pct>=0;
     const name=i.name.length>22?i.name.slice(0,21)+"…":i.name;
-    return `<span class="titem"><span class="tsym">${name}</span><span class="tpr">${gp(i.low)}</span><span class="tch ${up?'up':'down'}">${up?'▲':'▼'}${Math.abs(pct).toFixed(1)}%</span></span>`;
+    return `<span class="titem"><img class="tico" loading="lazy" src="${IMG(i.icon)}" onerror="this.style.display='none'"><span class="tsym">${name}</span><span class="tpr">${gp(i.low)}</span><span class="tch ${up?'up':'down'}">${up?'▲':'▼'}${Math.abs(pct).toFixed(1)}%</span></span>`;
   }).join("");
   el.innerHTML=html+html;
 }
@@ -941,6 +973,10 @@ async function init(){
   // instant paint from cache if available
   const cachedTs=loadCache();
   if(cachedTs&&Object.keys(MAP).length){ loadSnapshots(); build(); buildTicker(); fillItemNames(); setStatus(); }
+  else{
+    document.getElementById("rows").innerHTML=Array.from({length:14},()=>
+      `<tr class="skelrow">${Array.from({length:15},()=>`<td><span class="skel"></span></td>`).join("")}</tr>`).join("");
+  }
   try{
     await loadStatic(); await loadLatest();
     const snaps=loadSnapshots();
