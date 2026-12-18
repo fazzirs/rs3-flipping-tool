@@ -6,20 +6,30 @@
 <title>Flipping Tool · RS3 GE Tracker</title>
 <style>
   :root{
-    --bg:#0a0f18; --panel:#0e1524; --row:#111a2b; --rowAlt:#0d1422; --rowHover:#162236;
-    --line:#1d2940; --head:#0b111d;
-    --text:#dfe5ef; --muted:#7c879b; --gold:#e3a63a; --goldDim:#caa24a;
-    --green:#49d17f; --greenBg:rgba(73,209,127,.14);
-    --red:#f06565; --redBg:rgba(240,101,101,.14);
-    --bar:#2d6a46; --barTrack:#16233a;
+    --bg:#0a0f18; --panel:#0e1524; --row:#0f1829; --rowAlt:#0c1320; --rowHover:#16233a;
+    --line:#1e2b40; --head:#0b111d;
+    --text:#e7ecf4; --muted:#7f8ba2; --gold:#e3a63a; --goldDim:#caa24a;
+    --green:#16c784; --greenBg:rgba(22,199,132,.13);
+    --red:#ea3943; --redBg:rgba(234,57,67,.13);
+    --bar:#1b6b4a; --barTrack:#122034;
+    --mono:"SFMono-Regular",ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--text);font:13px/1.45 "Inter",system-ui,Arial,sans-serif}
+  .mono,td.buy,td.sell,.pill,.fnum input,.pcard .pv,.stat .v,.scard .v{font-family:var(--mono)}
   header{padding:14px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;border-bottom:1px solid var(--line);background:var(--panel)}
   h1{font-size:19px;margin:0;font-weight:800;letter-spacing:.3px}
   h1 i{font-style:normal;color:var(--gold)}
   .status{font-size:12px;color:var(--muted)}
   .status b{color:var(--green)}
+  .ticker{overflow:hidden;white-space:nowrap;border-bottom:1px solid var(--line);background:#0d1117;position:relative}
+  .ticker-track{display:inline-block;white-space:nowrap;animation:tscroll 90s linear infinite;padding:7px 0}
+  .ticker:hover .ticker-track{animation-play-state:paused}
+  .titem{display:inline-flex;align-items:center;gap:6px;margin:0 16px;font-size:12px;font-family:var(--mono)}
+  .titem .tsym{color:var(--text)}
+  .titem .tpr{color:var(--muted)}
+  .titem .tch.up{color:var(--green)} .titem .tch.down{color:var(--red)}
+  @keyframes tscroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
   .toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 20px;border-bottom:1px solid var(--line);background:var(--head)}
   .tbgroup{display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:7px 12px}
   .tbgroup .tbl{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
@@ -169,6 +179,8 @@
     <button class="tab" id="tabTrades" onclick="showView('trades')">My Trades</button>
   </nav>
 </div></header>
+
+<div class="ticker"><div class="ticker-track" id="ticker"></div></div>
 
 <div id="viewFinder">
 <div class="toolbar">
@@ -453,6 +465,17 @@ document.getElementById("resetFilters").addEventListener("click",()=>{
 
 function setStatus(){document.getElementById("status").innerHTML=`<b>Live</b> · updated ${new Date().toLocaleTimeString()} · source: RuneScape Wiki`;}
 
+function buildTicker(){
+  const el=document.getElementById("ticker"); if(!el||!items.length)return;
+  const top=items.filter(i=>i.volume>500&&i.low>0&&i.high<=i.low*4).sort((a,b)=>b.volume-a.volume).slice(0,30);
+  const html=top.map(i=>{
+    const up=i.profit>=0;
+    const name=i.name.length>22?i.name.slice(0,21)+"…":i.name;
+    return `<span class="titem"><span class="tsym">${name}</span><span class="tpr">${gp(i.low)}</span><span class="tch ${up?'up':'down'}">${up?'▲':'▼'}${i.roi>=0?'+':''}${i.roi.toFixed(1)}%</span></span>`;
+  }).join("");
+  el.innerHTML=html+html;
+}
+
 /* ---------- views ---------- */
 function showView(v){
   document.getElementById("viewFinder").hidden=(v!=="finder");
@@ -676,7 +699,7 @@ function resetRing(){
 }
 
 async function init(){
-  try{ await loadStatic(); await loadLatest(); build(); setStatus(); resetRing();
+  try{ await loadStatic(); await loadLatest(); build(); buildTicker(); setStatus(); resetRing();
     document.getElementById("itemNames").innerHTML=Object.values(MAP).map(m=>`<option value="${m.name}">`).join("");
   }
   catch(e){
@@ -684,7 +707,8 @@ async function init(){
     document.getElementById("status").textContent="Error";
   }
 }
-setInterval(async()=>{try{await loadLatest();build();setStatus();}catch(e){}finally{resetRing();}},6000);
+let tickerTick=0;
+setInterval(async()=>{try{await loadLatest();build();if(++tickerTick%20===0)buildTicker();setStatus();}catch(e){}finally{resetRing();}},6000);
 init();
 </script>
 </body>
