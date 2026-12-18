@@ -108,10 +108,11 @@
   .pill{display:inline-block;padding:4px 11px;border-radius:7px;font-weight:600;font-size:12.5px;font-variant-numeric:tabular-nums;min-width:64px;text-align:center}
   .pill.g{background:linear-gradient(180deg,rgba(22,199,132,.28),rgba(22,199,132,.11));color:#4fe29a;box-shadow:inset 0 0 0 1px rgba(22,199,132,.22)}
   .pill.r{background:linear-gradient(180deg,rgba(234,57,67,.28),rgba(234,57,67,.11));color:#ff6e77;box-shadow:inset 0 0 0 1px rgba(234,57,67,.22)}
-  .dbar{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:96px;padding:4px 10px;border-radius:6px;background:rgba(255,255,255,.04);overflow:hidden;font-variant-numeric:tabular-nums}
-  .dbar>i{position:absolute;left:0;top:0;bottom:0;border-radius:6px 0 0 6px}
+  .dbar{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:100px;padding:4px 10px;border-radius:6px;background:rgba(22,199,132,.10);overflow:hidden;font-variant-numeric:tabular-nums}
+  .dbar.neg{background:rgba(234,57,67,.10)}
+  .dbar>i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:linear-gradient(90deg,rgba(22,199,132,.22),rgba(22,199,132,.5))}
   .dbar>span{position:relative;z-index:1;font-weight:600}
-  .dbar .pos{color:#4fe29a}.dbar .neg{color:#ff6e77}
+  .dbar .pos{color:#5fe8a2}.dbar .neg-t{color:#ff7e86}
   .funnel{vertical-align:middle;margin-right:2px}
   .ar .dir{font-size:9px}
   th.active{box-shadow:inset 0 2px 0 var(--gold)}
@@ -563,8 +564,9 @@ document.getElementById("rows").addEventListener("click",e=>{
 });
 
 function profitBar(val,text,pct){
-  const pos=val>=0, base=pos?"22,199,132":"234,57,67";
-  return `<div class="dbar"><i style="width:${pct.toFixed(1)}%;background:rgba(${base},.40)"></i><span class="${pos?'pos':'neg'}">${text}</span></div>`;
+  const pos=val>=0;
+  const fill=pos?"":"background:linear-gradient(90deg,rgba(234,57,67,.22),rgba(234,57,67,.5))";
+  return `<div class="dbar ${pos?'':'neg'}"><i style="width:${pct.toFixed(1)}%;${fill}"></i><span class="${pos?'pos':'neg-t'}">${text}</span></div>`;
 }
 const FUNNEL=`<svg class="funnel" width="11" height="11" viewBox="0 0 16 16" fill="currentColor"><path d="M1.2 2.2h13.6l-5.3 6.3V14l-3 1.4V8.5z"/></svg>`;
 function updateSortArrows(){
