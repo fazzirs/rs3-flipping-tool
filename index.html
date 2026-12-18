@@ -105,9 +105,12 @@
   .buy .tri{color:var(--green)} .sell .tri{color:var(--red)}
   .tri{font-size:10px;margin-right:4px}
   .gp{color:var(--muted);font-size:11px;margin-left:3px}
-  .pill{display:inline-block;padding:3px 10px;border-radius:7px;font-weight:600;font-size:12.5px;font-variant-numeric:tabular-nums;min-width:62px;text-align:center}
-  .pill.g{background:rgba(73,209,127,.13);color:#5fe08f}
-  .pill.r{background:rgba(240,101,101,.13);color:#f58585}
+  .pill{display:inline-block;padding:4px 11px;border-radius:7px;font-weight:600;font-size:12.5px;font-variant-numeric:tabular-nums;min-width:64px;text-align:center}
+  .pill.g{background:linear-gradient(180deg,rgba(22,199,132,.28),rgba(22,199,132,.11));color:#4fe29a;box-shadow:inset 0 0 0 1px rgba(22,199,132,.22)}
+  .pill.r{background:linear-gradient(180deg,rgba(234,57,67,.28),rgba(234,57,67,.11));color:#ff6e77;box-shadow:inset 0 0 0 1px rgba(234,57,67,.22)}
+  .funnel{vertical-align:middle;margin-right:2px}
+  .ar .dir{font-size:9px}
+  th.active{box-shadow:inset 0 2px 0 var(--gold)}
   .pot{display:flex;align-items:center;justify-content:flex-end;gap:8px}
   .potbar{height:7px;width:70px;background:var(--barTrack);border-radius:4px;overflow:hidden;flex:none}
   .potbar>i{display:block;height:100%;background:linear-gradient(90deg,#2f8a56,#49d17f);border-radius:4px}
@@ -554,11 +557,12 @@ document.getElementById("rows").addEventListener("click",e=>{
   if(tr)openDetail(+tr.dataset.id);
 });
 
+const FUNNEL=`<svg class="funnel" width="11" height="11" viewBox="0 0 16 16" fill="currentColor"><path d="M1.2 2.2h13.6l-5.3 6.3V14l-3 1.4V8.5z"/></svg>`;
 function updateSortArrows(){
   document.querySelectorAll("th").forEach(th=>{
     const ar=th.querySelector(".ar"); if(!ar)return;
-    if(th.dataset.k===sortKey){th.classList.add("active");ar.textContent=sortDir<0?"▼":"▲";}
-    else{th.classList.remove("active");ar.textContent="▾";}
+    if(th.dataset.k===sortKey){th.classList.add("active");ar.innerHTML=FUNNEL+`<span class="dir">${sortDir<0?"▾":"▴"}</span>`;}
+    else{th.classList.remove("active");ar.innerHTML="▾";}
   });
 }
 document.querySelectorAll("th").forEach(th=>th.addEventListener("click",()=>{
