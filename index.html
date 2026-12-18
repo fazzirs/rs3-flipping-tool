@@ -6,9 +6,9 @@
 <title>Flipping Tool · RS3 GE Tracker</title>
 <style>
   :root{
-    --bg:#0a0f18; --panel:#0e1524; --row:#0f1829; --rowAlt:#0c1320; --rowHover:#16233a;
-    --line:#1e2b40; --head:#0b111d;
-    --text:#e7ecf4; --muted:#7f8ba2; --gold:#e3a63a; --goldDim:#caa24a;
+    --bg:#161a22; --panel:#1e242e; --row:#1c222c; --rowAlt:#20262f; --rowHover:#2a313d;
+    --line:#333c49; --head:#1a1f27;
+    --text:#edf0f5; --muted:#99a3b3; --gold:#edb24a; --goldDim:#caa24a;
     --green:#16c784; --greenBg:rgba(22,199,132,.13);
     --red:#ea3943; --redBg:rgba(234,57,67,.13);
     --bar:#1b6b4a; --barTrack:#122034;
@@ -162,6 +162,33 @@
   .rcard img{width:28px;height:28px;object-fit:contain}
   .rcard .rn{font-size:12px;color:var(--gold);font-weight:600;margin:5px 0 3px;white-space:normal;line-height:1.2;min-height:28px}
   .rcard .rp{font-size:12px;color:var(--text);font-variant-numeric:tabular-nums;margin-bottom:5px}
+  /* new columns / features */
+  .pos{color:var(--green)} .neg{color:var(--red)}
+  .chev{display:inline-block;cursor:pointer;color:var(--muted);transition:transform .15s;font-size:12px}
+  .chev.open{transform:rotate(90deg);color:var(--gold)}
+  .c-exp,.c-fav{width:1%;white-space:nowrap}
+  .exprow td{background:var(--rowAlt);padding:0!important}
+  .expbox{padding:14px 18px;color:var(--muted);font-size:12px}
+  .expgrid{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin-bottom:8px}
+  .expgrid .k{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted)}
+  .expgrid b{font-size:15px;font-family:var(--mono)}
+  .expchart{border-top:1px solid var(--line);padding-top:8px}
+  .loadmore{display:block;margin:14px auto;max-width:220px;width:100%;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:9px;padding:11px;font-size:13px;font-weight:600;cursor:pointer}
+  .loadmore:hover{border-color:var(--gold);color:var(--gold)}
+  /* column hiding */
+  .hide-chg .c-chg,.hide-gross .c-gross,.hide-tax .c-tax,.hide-volume .c-volume,.hide-liq .c-liq,.hide-limit .c-limit,.hide-potential .c-potential,.hide-last .c-last{display:none}
+  /* settings menu */
+  #gearBtn{font-size:15px;padding:7px 11px}
+  .segrow{display:flex;gap:5px;padding:4px 10px 8px}
+  .seg{flex:1;background:var(--bg);border:1px solid var(--line);color:var(--muted);border-radius:7px;padding:6px;font-size:12px;cursor:pointer;font-variant-numeric:tabular-nums}
+  .seg.on{border-color:var(--gold);color:var(--gold)}
+  .colrow{display:flex;align-items:center;gap:8px;padding:6px 11px;font-size:13px;color:var(--text);cursor:pointer}
+  .colrow input{accent-color:var(--gold)}
+  /* alerts */
+  .badge2{display:inline-block;background:var(--red);color:#fff;border-radius:999px;font-size:10px;font-weight:700;padding:1px 6px;margin-left:4px}
+  #alertTable td,#alertTable th{padding:9px 12px}
+  tr.alertHit{background:rgba(22,199,132,.12)}
+  tr.alertHit:hover{background:rgba(22,199,132,.18)}
 </style>
 </head>
 <body>
@@ -177,6 +204,7 @@
   <nav class="tabs">
     <button class="tab on" id="tabFinder" onclick="showView('finder')">Flip Finder</button>
     <button class="tab" id="tabTrades" onclick="showView('trades')">My Trades</button>
+    <button class="tab" id="tabAlerts" onclick="showView('alerts')">Alerts <span id="alertBadge" class="badge2" style="display:none">0</span></button>
   </nav>
 </div></header>
 
@@ -200,28 +228,41 @@
   <div class="fnum"><span>Min volume</span><input type="number" id="minVol" value="100"></div>
   <div class="fnum"><span>Min price</span><input type="number" id="minPrice" value="0"></div>
   <div class="fnum"><span>Max price</span><input type="number" id="maxPrice" value="0" title="0 = no cap"></div>
+  <div class="dd" id="gearWrap" style="margin-left:auto">
+    <button class="btn2" id="gearBtn" title="Settings">⚙</button>
+    <div class="dd-menu" id="gearMenu" style="right:0;left:auto;min-width:230px">
+      <div class="dd-head">Rows per page</div>
+      <div class="segrow" id="pageSizes"></div>
+      <div class="dd-head">Show columns</div>
+      <div id="colToggles"></div>
+    </div>
+  </div>
 </div>
 
 <div class="count" id="count"></div>
 <div class="wrap">
-  <table>
+  <table id="geTable">
     <thead><tr>
-      <th class="l" data-k="fav" title="Favorites"></th>
-      <th class="l" data-k="name">Item <span class="ar">▾</span></th>
-      <th data-k="high">Instabuy <span class="ar">▾</span></th>
-      <th data-k="low">Instasell <span class="ar">▾</span></th>
-      <th data-k="gross">Margin <span class="ar">▾</span></th>
-      <th data-k="tax">Tax <span class="ar">▾</span></th>
-      <th class="active" data-k="profit">Profit <span class="ar">▾</span></th>
-      <th data-k="roi">ROI % <span class="ar">▾</span></th>
-      <th data-k="volume">Volume <span class="ar">▾</span></th>
-      <th data-k="limit">Limit <span class="ar">▾</span></th>
-      <th data-k="potential">Potential profit <span class="ar">▾</span></th>
-      <th data-k="last">Last trade <span class="ar">▾</span></th>
+      <th class="c-exp l"></th>
+      <th class="c-fav l" data-k="fav" title="Favorites"></th>
+      <th class="c-name l" data-k="name">Item <span class="ar">▾</span></th>
+      <th class="c-high" data-k="high">Instabuy <span class="ar">▾</span></th>
+      <th class="c-low" data-k="low">Instasell <span class="ar">▾</span></th>
+      <th class="c-chg" data-k="change24h">24h <span class="ar">▾</span></th>
+      <th class="c-gross" data-k="gross">Margin <span class="ar">▾</span></th>
+      <th class="c-tax" data-k="tax">Tax <span class="ar">▾</span></th>
+      <th class="c-profit active" data-k="profit">Profit <span class="ar">▾</span></th>
+      <th class="c-roi" data-k="roi">ROI % <span class="ar">▾</span></th>
+      <th class="c-volume" data-k="volume">Volume <span class="ar">▾</span></th>
+      <th class="c-liq" data-k="liquidity">Liquidity <span class="ar">▾</span></th>
+      <th class="c-limit" data-k="limit">Limit <span class="ar">▾</span></th>
+      <th class="c-potential" data-k="potential">Potential profit <span class="ar">▾</span></th>
+      <th class="c-last" data-k="last">Last trade <span class="ar">▾</span></th>
     </tr></thead>
-    <tbody id="rows"><tr><td colspan="12" class="loader">Fetching live Grand Exchange data…</td></tr></tbody>
+    <tbody id="rows"><tr><td colspan="15" class="loader">Fetching live Grand Exchange data…</td></tr></tbody>
   </table>
 </div>
+<button id="loadMore" class="loadmore" style="display:none">Load more</button>
 
 </div><!-- /viewFinder -->
 
@@ -246,6 +287,23 @@
     </table>
   </div>
   <div class="count" id="tradeEmpty" style="display:none">No trades logged yet. Add your first flip above.</div>
+  <div style="padding:8px 20px"><button class="btn2" id="exportCsv">⬇ Export to CSV</button></div>
+</div>
+
+<div id="viewAlerts" hidden>
+  <form class="tradeform" id="alertForm" autocomplete="off">
+    <label>Item<input id="aItem" list="itemNames" placeholder="e.g. Blue partyhat" required></label>
+    <label>Condition<button type="button" class="btn2" id="aCond" data-cond="below" style="min-width:150px">Instasell drops below</button></label>
+    <label>Price (gp)<input id="aPrice" type="number" min="0" placeholder="target price" style="width:150px" required></label>
+    <button type="submit" class="btn">Add alert</button>
+  </form>
+  <div class="wrap">
+    <table id="alertTable">
+      <thead><tr><th class="l">Item</th><th>Condition</th><th>Target</th><th>Current</th><th>Status</th><th></th></tr></thead>
+      <tbody id="alertRows"></tbody>
+    </table>
+  </div>
+  <div class="count" id="alertEmpty" style="display:none">No alerts yet. Alerts check while the tool is open.</div>
 </div>
 
 <div id="viewItem" hidden></div>
@@ -263,6 +321,46 @@ const WIKI=n=>"https://runescape.wiki/w/"+encodeURIComponent((n||"").replace(/ /
 let MAP={},LATEST={},VOLUMES={},items=[];
 let sortKey="profit",sortDir=-1;
 let presetFilter=null;
+let LAST_LIST=[];
+const expanded=new Set();
+const HIST={};
+let SETTINGS=JSON.parse(localStorage.getItem("rs3flip_settings")||'{"pageSize":100,"hidden":[]}');
+let shownLimit=SETTINGS.pageSize||100;
+
+async function fillExpand(id){
+  const box=document.getElementById("exp-"+id); if(!box)return;
+  const it=items.find(x=>x.id===id)||{};
+  async function hist(){
+    if(HIST[id])return HIST[id];
+    try{const r=await getJSON("https://api.weirdgloop.org/exchange/history/rs/last90d?id="+id);
+      HIST[id]=(r[id]||r[String(id)]||[]).map(d=>({price:d.price,volume:d.volume,timestamp:d.timestamp}));}
+    catch(e){HIST[id]=[];}
+    return HIST[id];
+  }
+  const pts=await hist();
+  const box2=document.getElementById("exp-"+id); if(!box2)return;
+  box2.innerHTML=`
+    <div class="expgrid">
+      <div><span class="k">Instabuy</span><b class="pos">${gp(it.high)}</b></div>
+      <div><span class="k">Instasell</span><b class="neg">${gp(it.low)}</b></div>
+      <div><span class="k">Profit</span><b class="${it.profit>=0?'pos':'neg'}">${it.profit>=0?'+':''}${abbr(it.profit)}</b></div>
+      <div><span class="k">ROI</span><b class="${it.roi>=0?'pos':'neg'}">${it.roi.toFixed(1)}%</b></div>
+      <div><span class="k">Volume</span><b>${abbr(it.volume)}</b></div>
+      <div><span class="k">Buy limit</span><b>${it.limit?gp(it.limit):'—'}</b></div>
+      <button class="btn2" onclick="openDetail(${id})">Open full page →</button>
+    </div>
+    <div class="expchart">${miniChart(pts)}</div>`;
+}
+function miniChart(pts){
+  if(!pts||pts.length<2)return `<span class="mut" style="font-size:12px">No history</span>`;
+  const W=560,H=90,p=4;
+  const pr=pts.map(x=>x.price),mn=Math.min(...pr),mx=Math.max(...pr);
+  const X=i=>p+i/(pts.length-1)*(W-2*p);
+  const Y=v=>p+(1-(v-mn)/((mx-mn)||1))*(H-2*p);
+  const line=pts.map((x,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(x.price).toFixed(1)).join(' ');
+  const up=pr[pr.length-1]>=pr[0];
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:90px"><path d="${line}" fill="none" stroke="${up?'#16c784':'#ea3943'}" stroke-width="1.5"/></svg>`;
+}
 let FAV=new Set(JSON.parse(localStorage.getItem("rs3flip_fav")||"[]"));
 
 const gp=n=>n==null?"—":n.toLocaleString("en-US");
@@ -308,17 +406,42 @@ function build(){
     const profit=gross-tax;
     const roi=low>0?profit/low*100:0;
     const limit=m.limit||0;
+    const volume=VOLUMES[id]!=null?VOLUMES[id]:0;
+    const prev=SNAP_PREV[id];
+    const change24h=(prev!=null&&prev>0)?((low-prev)/prev*100):null;
     items.push({
       id:+id,name:m.name,icon:m.icon||m.name+".png",members:!!m.members,
-      high,low,gross,tax,profit,roi,
-      volume:VOLUMES[id]!=null?VOLUMES[id]:0,
+      high,low,gross,tax,profit,roi,volume,
       limit,potential:profit*(limit||0),
       alchProfit:(m.highalch||0)-low,
+      liquidity:limit>0?volume/limit:0,
+      change24h,
       last:Math.max(p.highTime||0,p.lowTime||0)
     });
   }
   render();
+  if(typeof checkAlerts==="function")checkAlerts();
 }
+
+/* ---- daily snapshots (real 24h change) + offline cache ---- */
+let SNAP_PREV={};
+function todayStr(){const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
+function loadSnapshots(){
+  let s={};try{s=JSON.parse(localStorage.getItem("rs3flip_snaps")||"{}");}catch(e){}
+  const today=todayStr();
+  const prev=Object.keys(s).filter(d=>d!==today).sort();
+  SNAP_PREV=prev.length?s[prev[prev.length-1]]:{};
+  return s;
+}
+function saveSnapshotToday(s){
+  const today=todayStr(); if(s[today])return;
+  const snap={}; for(const id in LATEST){if(LATEST[id].low!=null)snap[id]=LATEST[id].low;}
+  s[today]=snap;
+  const dates=Object.keys(s).sort(); while(dates.length>4)delete s[dates.shift()];
+  try{localStorage.setItem("rs3flip_snaps",JSON.stringify(s));}catch(e){}
+}
+function saveCache(){try{localStorage.setItem("rs3flip_cache",JSON.stringify({ts:Date.now(),map:MAP,vol:VOLUMES,latest:LATEST}));}catch(e){}}
+function loadCache(){try{const c=JSON.parse(localStorage.getItem("rs3flip_cache")||"null");if(c&&c.map){MAP=c.map;VOLUMES=c.vol||{};LATEST=c.latest||{};return c.ts;}}catch(e){}return 0;}
 
 function render(){
   const q=document.getElementById("q").value.trim().toLowerCase();
@@ -350,32 +473,49 @@ function render(){
     return sortDir*((a[sortKey]||0)-(b[sortKey]||0));
   });
 
-  const top=list.slice(0,300);
+  LAST_LIST=list;
+  const top=list.slice(0,shownLimit);
   const maxPot=Math.max(1,...top.map(t=>t.potential>0?t.potential:0));
+  const maxLiq=Math.max(1,...top.map(t=>t.liquidity||0));
 
   document.getElementById("rows").innerHTML=top.map(it=>{
     const pw=it.potential>0?Math.max(2,Math.round(it.potential/maxPot*100)):0;
-    return `<tr data-id="${it.id}">
-      <td class="l"><span class="star ${FAV.has(it.id)?'on':''}" data-id="${it.id}">${FAV.has(it.id)?'★':'☆'}</span></td>
-      <td class="name l"><img loading="lazy" src="${IMG(it.icon)}" onerror="this.style.visibility='hidden'">
+    const lw=it.liquidity>0?Math.max(2,Math.round(it.liquidity/maxLiq*100)):0;
+    const ch=it.change24h;
+    const chCell=ch==null?`<span class="mut">—</span>`:
+      `<span class="${ch>=0?'pos':'neg'}">${ch>=0?'▲':'▼'}${Math.abs(ch).toFixed(1)}%</span>`;
+    const exp=expanded.has(it.id);
+    let row=`<tr data-id="${it.id}">
+      <td class="c-exp l"><span class="chev ${exp?'open':''}" data-exp="${it.id}">▸</span></td>
+      <td class="c-fav l"><span class="star ${FAV.has(it.id)?'on':''}" data-id="${it.id}">${FAV.has(it.id)?'★':'☆'}</span></td>
+      <td class="c-name name l"><img loading="lazy" src="${IMG(it.icon)}" onerror="this.style.visibility='hidden'">
         <a style="color:${nameColor(it.name)}">${it.name}</a></td>
-      <td class="mono buy"><span class="tri">▲</span>${gp(it.high)}<span class="gp">gp</span></td>
-      <td class="mono sell"><span class="tri">▼</span>${gp(it.low)}<span class="gp">gp</span></td>
-      <td class="mono">${abbr(it.gross)}</td>
-      <td class="mono mut">${it.tax?'-'+abbr(it.tax):'0'}</td>
-      <td><span class="pill ${it.profit>=0?'g':'r'}">${it.profit>=0?'+':''}${abbr(it.profit)}</span></td>
-      <td><span class="pill ${it.roi>=0?'g':'r'}">${it.roi>=0?'+':''}${it.roi.toFixed(1)}%</span></td>
-      <td class="mono">${abbr(it.volume)}</td>
-      <td class="mono mut">${it.limit?gp(it.limit):'—'}</td>
-      <td><div class="pot"><span class="mono ${it.potential>0?'':'mut'}">${abbr(it.potential)}</span><span class="potbar"><i style="width:${pw}%"></i></span></div></td>
-      <td class="mono mut">${ago(it.last)}</td>
+      <td class="c-high mono buy"><span class="tri">▲</span>${gp(it.high)}<span class="gp">gp</span></td>
+      <td class="c-low mono sell"><span class="tri">▼</span>${gp(it.low)}<span class="gp">gp</span></td>
+      <td class="c-chg mono">${chCell}</td>
+      <td class="c-gross mono">${abbr(it.gross)}</td>
+      <td class="c-tax mono mut">${it.tax?'-'+abbr(it.tax):'0'}</td>
+      <td class="c-profit"><span class="pill ${it.profit>=0?'g':'r'}">${it.profit>=0?'+':''}${abbr(it.profit)}</span></td>
+      <td class="c-roi"><span class="pill ${it.roi>=0?'g':'r'}">${it.roi>=0?'+':''}${it.roi.toFixed(1)}%</span></td>
+      <td class="c-volume mono">${abbr(it.volume)}</td>
+      <td class="c-liq"><div class="pot"><span class="mono mut">${abbr(Math.round(it.liquidity))}</span><span class="potbar"><i style="width:${lw}%;background:linear-gradient(90deg,#3a7bd5,#60a5fa)"></i></span></div></td>
+      <td class="c-limit mono mut">${it.limit?gp(it.limit):'—'}</td>
+      <td class="c-potential"><div class="pot"><span class="mono ${it.potential>0?'':'mut'}">${abbr(it.potential)}</span><span class="potbar"><i style="width:${pw}%"></i></span></div></td>
+      <td class="c-last mono mut">${ago(it.last)}</td>
     </tr>`;
+    if(exp)row+=`<tr class="exprow"><td colspan="15"><div class="expbox" id="exp-${it.id}">Loading chart…</div></td></tr>`;
+    return row;
   }).join("");
 
-  document.getElementById("count").textContent=`${list.length.toLocaleString()} items match · showing top ${top.length}`;
+  top.forEach(it=>{if(expanded.has(it.id))fillExpand(it.id);});
+  document.getElementById("count").textContent=`${list.length.toLocaleString()} items match · showing ${top.length}`;
+  const lmBtn=document.getElementById("loadMore");
+  if(lmBtn)lmBtn.style.display=list.length>shownLimit?"block":"none";
 }
 
 document.getElementById("rows").addEventListener("click",e=>{
+  const c=e.target.closest(".chev");
+  if(c){const id=+c.dataset.exp;if(expanded.has(id))expanded.delete(id);else expanded.add(id);render();return;}
   const s=e.target.closest(".star");
   if(s){
     const id=+s.dataset.id;
@@ -383,18 +523,50 @@ document.getElementById("rows").addEventListener("click",e=>{
     localStorage.setItem("rs3flip_fav",JSON.stringify([...FAV]));
     render(); return;
   }
+  if(e.target.closest(".exprow"))return;
   const tr=e.target.closest("tr[data-id]");
   if(tr)openDetail(+tr.dataset.id);
 });
 
 document.querySelectorAll("th").forEach(th=>th.addEventListener("click",()=>{
-  const k=th.dataset.k;
+  const k=th.dataset.k; if(!k)return;
   if(sortKey===k)sortDir*=-1;else{sortKey=k;sortDir=(k==="name")?1:-1;}
   document.querySelectorAll("th").forEach(t=>t.classList.toggle("active",t===th));
   render();
 }));
+function renderReset(){shownLimit=SETTINGS.pageSize||100;render();}
 ["q","minMargin","minVol","minPrice","maxPrice"].forEach(id=>
-  document.getElementById(id).addEventListener("input",render));
+  document.getElementById(id).addEventListener("input",renderReset));
+document.getElementById("loadMore").addEventListener("click",()=>{shownLimit+=(SETTINGS.pageSize||100);render();});
+
+/* ---------- settings (gear) ---------- */
+const OPT_COLS=[["chg","24h change"],["gross","Margin"],["tax","Tax"],["volume","Volume"],["liq","Liquidity"],["limit","Buy limit"],["potential","Potential profit"],["last","Last trade"]];
+function saveSettings(){localStorage.setItem("rs3flip_settings",JSON.stringify(SETTINGS));}
+function applyColumns(){
+  const t=document.getElementById("geTable");
+  OPT_COLS.forEach(([k])=>t.classList.toggle("hide-"+k,(SETTINGS.hidden||[]).includes(k)));
+}
+function buildSettingsMenu(){
+  document.getElementById("pageSizes").innerHTML=[50,100,200,500].map(n=>
+    `<button class="seg ${SETTINGS.pageSize===n?'on':''}" data-ps="${n}">${n}</button>`).join("");
+  document.getElementById("colToggles").innerHTML=OPT_COLS.map(([k,l])=>
+    `<label class="colrow"><input type="checkbox" data-col="${k}" ${(SETTINGS.hidden||[]).includes(k)?'':'checked'}> ${l}</label>`).join("");
+}
+document.getElementById("gearBtn").addEventListener("click",e=>{
+  e.stopPropagation();const dd=document.getElementById("gearWrap");
+  const open=dd.classList.contains("open");document.querySelectorAll(".dd.open").forEach(x=>x.classList.remove("open"));
+  dd.classList.toggle("open",!open);
+});
+document.getElementById("gearMenu").addEventListener("click",e=>{
+  e.stopPropagation();
+  const ps=e.target.closest("[data-ps]");
+  if(ps){SETTINGS.pageSize=+ps.dataset.ps;shownLimit=SETTINGS.pageSize;saveSettings();buildSettingsMenu();render();return;}
+  const cb=e.target.closest("[data-col]");
+  if(cb){const k=cb.dataset.col;SETTINGS.hidden=SETTINGS.hidden||[];
+    if(cb.checked)SETTINGS.hidden=SETTINGS.hidden.filter(x=>x!==k);else SETTINGS.hidden.push(k);
+    saveSettings();applyColumns();}
+});
+buildSettingsMenu();applyColumns();
 
 /* ---------- presets & reset ---------- */
 const DEFAULTS={q:"",minMargin:"0",minVol:"100",minPrice:"0",maxPrice:"0",listMode:"all"};
@@ -431,7 +603,7 @@ function syncDD(ddId,hiddenId,opts){
 document.addEventListener("click",()=>document.querySelectorAll(".dd.open").forEach(x=>x.classList.remove("open")));
 
 const LIST_OPTS=[{v:"all",label:"Full Catalog"},{v:"fav",label:"Favorites"},{v:"members",label:"Members only"},{v:"f2p",label:"Free to play"}];
-renderDD("ddList","listMode",LIST_OPTS,()=>render());
+renderDD("ddList","listMode",LIST_OPTS,()=>renderReset());
 
 const PRESET_ICONS={"High Volume Profit":"📊","High Volume High ROI":"📈","Big Ticket":"💎","Big Ticket High ROI":"💰","F2P Items":"⭐","Most Traded":"🔥","High Alch Profit":"✨"};
 function presetOpts(){
@@ -450,7 +622,7 @@ function applyFilters(f){
   presetFilter=(f&&f._pf)||null;
   sortKey=(f&&f.sort)?f.sort:"profit"; sortDir=-1;
   document.querySelectorAll("th").forEach(t=>t.classList.toggle("active",t.dataset.k===sortKey));
-  syncDD("ddList","listMode",LIST_OPTS); render();
+  syncDD("ddList","listMode",LIST_OPTS); shownLimit=SETTINGS.pageSize||100; render();
 }
 document.getElementById("savePreset").addEventListener("click",()=>{
   const name=prompt("Name this preset:"); if(!name)return;
@@ -469,9 +641,10 @@ function buildTicker(){
   const el=document.getElementById("ticker"); if(!el||!items.length)return;
   const top=items.filter(i=>i.volume>500&&i.low>0&&i.high<=i.low*4).sort((a,b)=>b.volume-a.volume).slice(0,30);
   const html=top.map(i=>{
-    const up=i.profit>=0;
+    const pct=i.change24h!=null?i.change24h:i.roi; // real 24h move if we have it, else flip ROI
+    const up=pct>=0;
     const name=i.name.length>22?i.name.slice(0,21)+"…":i.name;
-    return `<span class="titem"><span class="tsym">${name}</span><span class="tpr">${gp(i.low)}</span><span class="tch ${up?'up':'down'}">${up?'▲':'▼'}${i.roi>=0?'+':''}${i.roi.toFixed(1)}%</span></span>`;
+    return `<span class="titem"><span class="tsym">${name}</span><span class="tpr">${gp(i.low)}</span><span class="tch ${up?'up':'down'}">${up?'▲':'▼'}${Math.abs(pct).toFixed(1)}%</span></span>`;
   }).join("");
   el.innerHTML=html+html;
 }
@@ -480,10 +653,13 @@ function buildTicker(){
 function showView(v){
   document.getElementById("viewFinder").hidden=(v!=="finder");
   document.getElementById("viewTrades").hidden=(v!=="trades");
+  document.getElementById("viewAlerts").hidden=(v!=="alerts");
   document.getElementById("viewItem").hidden=(v!=="item");
   document.getElementById("tabFinder").classList.toggle("on",v==="finder");
   document.getElementById("tabTrades").classList.toggle("on",v==="trades");
+  document.getElementById("tabAlerts").classList.toggle("on",v==="alerts");
   if(v==="trades")renderTrades();
+  if(v==="alerts")renderAlerts();
   window.scrollTo(0,0);
 }
 
@@ -557,6 +733,68 @@ document.getElementById("tradeRows").addEventListener("click",e=>{
   const b=e.target.closest(".del");if(!b)return;
   TRADES.splice(+b.dataset.i,1);saveTrades();renderTrades();
 });
+
+/* ---------- CSV export ---------- */
+document.getElementById("exportCsv").addEventListener("click",()=>{
+  if(!TRADES.length){alert("No trades to export yet.");return;}
+  const head=["Item","Quantity","Buy each","Sell each","Invested","Tax","Profit","ROI %","Date"];
+  const rows=TRADES.map(t=>{const c=tradeCalc(t);const d=new Date(t.ts);
+    return [t.item,t.qty,t.buy,t.sell,c.invested,c.tax,c.profit,c.roi.toFixed(1),d.toLocaleString()];});
+  const csv=[head,...rows].map(r=>r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(",")).join("\n");
+  const url=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+  const a=document.createElement("a");a.href=url;a.download="rs3-flips.csv";a.click();URL.revokeObjectURL(url);
+});
+
+/* ---------- price alerts ---------- */
+let ALERTS=JSON.parse(localStorage.getItem("rs3flip_alerts")||"[]");
+function saveAlerts(){localStorage.setItem("rs3flip_alerts",JSON.stringify(ALERTS));}
+const aCondBtn=document.getElementById("aCond");
+aCondBtn.addEventListener("click",()=>{
+  const now=aCondBtn.dataset.cond==="below"?"above":"below";
+  aCondBtn.dataset.cond=now;
+  aCondBtn.textContent=now==="below"?"Instasell drops below":"Instabuy rises above";
+});
+document.getElementById("alertForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  const item=document.getElementById("aItem").value.trim();
+  const price=+document.getElementById("aPrice").value||0;
+  const cond=aCondBtn.dataset.cond;
+  if(!item||price<=0)return;
+  ALERTS.push({item,cond,price});saveAlerts();
+  document.getElementById("aItem").value="";document.getElementById("aPrice").value="";
+  renderAlerts();
+});
+function alertState(a){
+  const it=items.find(x=>x.name.toLowerCase()===a.item.toLowerCase());
+  if(!it)return {cur:null,hit:false};
+  const hit=a.cond==="below"?(it.low<=a.price):(it.high>=a.price);
+  return {cur:a.cond==="below"?it.low:it.high,hit};
+}
+function renderAlerts(){
+  const tb=document.getElementById("alertRows");
+  document.getElementById("alertEmpty").style.display=ALERTS.length?"none":"block";
+  tb.innerHTML=ALERTS.map((a,i)=>{
+    const st=alertState(a);
+    return `<tr class="${st.hit?'alertHit':''}">
+      <td class="l">${a.item}</td>
+      <td>${a.cond==="below"?"Instasell ≤":"Instabuy ≥"}</td>
+      <td class="mono">${gp(a.price)}</td>
+      <td class="mono">${st.cur==null?'—':gp(st.cur)}</td>
+      <td>${st.cur==null?'<span class="mut">not found</span>':(st.hit?'<span class="pos">● Triggered</span>':'<span class="mut">Watching</span>')}</td>
+      <td><button class="del" data-ai="${i}" title="Delete">✕</button></td>
+    </tr>`;
+  }).join("");
+}
+document.getElementById("alertRows").addEventListener("click",e=>{
+  const b=e.target.closest(".del");if(!b)return;
+  ALERTS.splice(+b.dataset.ai,1);saveAlerts();renderAlerts();
+});
+function checkAlerts(){
+  let hits=0;ALERTS.forEach(a=>{if(alertState(a).hit)hits++;});
+  const badge=document.getElementById("alertBadge");
+  badge.textContent=hits;badge.style.display=hits?"inline-block":"none";
+  if(!document.getElementById("viewAlerts").hidden)renderAlerts();
+}
 
 /* ---------- item detail (full page) ---------- */
 const itemView=document.getElementById("viewItem");
@@ -698,17 +936,28 @@ function resetRing(){
   }));
 }
 
+function fillItemNames(){document.getElementById("itemNames").innerHTML=Object.values(MAP).map(m=>`<option value="${m.name}">`).join("");}
 async function init(){
-  try{ await loadStatic(); await loadLatest(); build(); buildTicker(); setStatus(); resetRing();
-    document.getElementById("itemNames").innerHTML=Object.values(MAP).map(m=>`<option value="${m.name}">`).join("");
+  // instant paint from cache if available
+  const cachedTs=loadCache();
+  if(cachedTs&&Object.keys(MAP).length){ loadSnapshots(); build(); buildTicker(); fillItemNames(); setStatus(); }
+  try{
+    await loadStatic(); await loadLatest();
+    const snaps=loadSnapshots();
+    build(); buildTicker(); fillItemNames(); setStatus(); resetRing();
+    saveSnapshotToday(snaps); saveCache();
   }
   catch(e){
-    document.getElementById("rows").innerHTML=`<tr><td colspan="12" class="loader neg">Could not load data: ${e.message}</td></tr>`;
-    document.getElementById("status").textContent="Error";
+    if(!cachedTs){
+      document.getElementById("rows").innerHTML=`<tr><td colspan="15" class="loader neg">Could not load data: ${e.message}</td></tr>`;
+      document.getElementById("status").textContent="Error";
+    }else{
+      document.getElementById("status").innerHTML=`<b style="color:var(--gold)">Offline</b> · showing cached prices`;
+    }
   }
 }
 let tickerTick=0;
-setInterval(async()=>{try{await loadLatest();build();if(++tickerTick%20===0)buildTicker();setStatus();}catch(e){}finally{resetRing();}},6000);
+setInterval(async()=>{try{await loadLatest();build();if(++tickerTick%20===0)buildTicker();if(tickerTick%10===0)saveCache();setStatus();}catch(e){}finally{resetRing();}},6000);
 init();
 </script>
 </body>
