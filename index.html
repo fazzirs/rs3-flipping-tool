@@ -523,8 +523,8 @@ function render(){
       <td class="c-chg mono">${chCell}</td>
       <td class="c-gross mono">${abbr(it.gross)}</td>
       <td class="c-tax mono mut">${it.tax?'-'+abbr(it.tax):'0'}</td>
-      <td class="c-profit"><span class="pill ${it.profit>=0?'g':'r'}">${it.profit>=0?'+':''}${abbr(it.profit)}</span></td>
-      <td class="c-roi"><span class="pill ${it.roi>=0?'g':'r'}">${it.roi>=0?'+':''}${it.roi.toFixed(1)}%</span></td>
+      <td class="c-profit">${heatPill(it.profit,(it.profit>=0?'+':'')+abbr(it.profit),Math.min(1,Math.max(.05,Math.log10(Math.max(1,Math.abs(it.profit)))/9.3)))}</td>
+      <td class="c-roi">${heatPill(it.roi,(it.roi>=0?'+':'')+it.roi.toFixed(1)+'%',Math.min(1,Math.max(.05,Math.abs(it.roi)/120)))}</td>
       <td class="c-volume mono">${abbr(it.volume)}</td>
       <td class="c-liq"><div class="pot"><span class="mono mut">${abbr(Math.round(it.liquidity))}</span><span class="potbar"><i style="width:${lw}%;background:linear-gradient(90deg,#3a7bd5,#60a5fa)"></i></span></div></td>
       <td class="c-limit mono mut">${it.limit?gp(it.limit):'—'}</td>
@@ -557,6 +557,13 @@ document.getElementById("rows").addEventListener("click",e=>{
   if(tr)openDetail(+tr.dataset.id);
 });
 
+function heatPill(val,text,intensity){
+  const pos=val>=0, base=pos?"22,199,132":"234,57,67";
+  const bg=(0.07+0.36*intensity).toFixed(3);
+  const br=(0.14+0.5*intensity).toFixed(3);
+  const tc=pos?`rgba(80,230,150,${(0.55+0.45*intensity).toFixed(3)})`:`rgba(255,118,126,${(0.55+0.45*intensity).toFixed(3)})`;
+  return `<span class="pill" style="background:rgba(${base},${bg});box-shadow:inset 0 0 0 1px rgba(${base},${br});color:${tc}">${text}</span>`;
+}
 const FUNNEL=`<svg class="funnel" width="11" height="11" viewBox="0 0 16 16" fill="currentColor"><path d="M1.2 2.2h13.6l-5.3 6.3V14l-3 1.4V8.5z"/></svg>`;
 function updateSortArrows(){
   document.querySelectorAll("th").forEach(th=>{
