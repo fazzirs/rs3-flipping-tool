@@ -108,6 +108,10 @@
   .pill{display:inline-block;padding:4px 11px;border-radius:7px;font-weight:600;font-size:12.5px;font-variant-numeric:tabular-nums;min-width:64px;text-align:center}
   .pill.g{background:linear-gradient(180deg,rgba(22,199,132,.28),rgba(22,199,132,.11));color:#4fe29a;box-shadow:inset 0 0 0 1px rgba(22,199,132,.22)}
   .pill.r{background:linear-gradient(180deg,rgba(234,57,67,.28),rgba(234,57,67,.11));color:#ff6e77;box-shadow:inset 0 0 0 1px rgba(234,57,67,.22)}
+  .dbar{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:96px;padding:4px 10px;border-radius:6px;background:rgba(255,255,255,.04);overflow:hidden;font-variant-numeric:tabular-nums}
+  .dbar>i{position:absolute;left:0;top:0;bottom:0;border-radius:6px 0 0 6px}
+  .dbar>span{position:relative;z-index:1;font-weight:600}
+  .dbar .pos{color:#4fe29a}.dbar .neg{color:#ff6e77}
   .funnel{vertical-align:middle;margin-right:2px}
   .ar .dir{font-size:9px}
   th.active{box-shadow:inset 0 2px 0 var(--gold)}
@@ -505,6 +509,7 @@ function render(){
   const top=list.slice(0,shownLimit);
   const maxPot=Math.max(1,...top.map(t=>t.potential>0?t.potential:0));
   const maxLiq=Math.max(1,...top.map(t=>t.liquidity||0));
+  const maxProfit=Math.max(1,...top.map(t=>Math.abs(t.profit)||0));
 
   document.getElementById("rows").innerHTML=top.map(it=>{
     const pw=it.potential>0?Math.max(2,Math.round(it.potential/maxPot*100)):0;
@@ -523,8 +528,8 @@ function render(){
       <td class="c-chg mono">${chCell}</td>
       <td class="c-gross mono">${abbr(it.gross)}</td>
       <td class="c-tax mono mut">${it.tax?'-'+abbr(it.tax):'0'}</td>
-      <td class="c-profit">${heatPill(it.profit,(it.profit>=0?'+':'')+abbr(it.profit),Math.min(1,Math.max(.05,Math.log10(Math.max(1,Math.abs(it.profit)))/9.3)))}</td>
-      <td class="c-roi">${heatPill(it.roi,(it.roi>=0?'+':'')+it.roi.toFixed(1)+'%',Math.min(1,Math.max(.05,Math.abs(it.roi)/120)))}</td>
+      <td class="c-profit">${profitBar(it.profit,(it.profit>=0?'+':'')+abbr(it.profit),maxProfit?Math.min(100,Math.abs(it.profit)/maxProfit*100):0)}</td>
+      <td class="c-roi"><span class="pill ${it.roi>=0?'g':'r'}">${it.roi>=0?'+':''}${it.roi.toFixed(1)}%</span></td>
       <td class="c-volume mono">${abbr(it.volume)}</td>
       <td class="c-liq"><div class="pot"><span class="mono mut">${abbr(Math.round(it.liquidity))}</span><span class="potbar"><i style="width:${lw}%;background:linear-gradient(90deg,#3a7bd5,#60a5fa)"></i></span></div></td>
       <td class="c-limit mono mut">${it.limit?gp(it.limit):'—'}</td>
@@ -557,12 +562,9 @@ document.getElementById("rows").addEventListener("click",e=>{
   if(tr)openDetail(+tr.dataset.id);
 });
 
-function heatPill(val,text,intensity){
+function profitBar(val,text,pct){
   const pos=val>=0, base=pos?"22,199,132":"234,57,67";
-  const bg=(0.07+0.36*intensity).toFixed(3);
-  const br=(0.14+0.5*intensity).toFixed(3);
-  const tc=pos?`rgba(80,230,150,${(0.55+0.45*intensity).toFixed(3)})`:`rgba(255,118,126,${(0.55+0.45*intensity).toFixed(3)})`;
-  return `<span class="pill" style="background:rgba(${base},${bg});box-shadow:inset 0 0 0 1px rgba(${base},${br});color:${tc}">${text}</span>`;
+  return `<div class="dbar"><i style="width:${pct.toFixed(1)}%;background:rgba(${base},.40)"></i><span class="${pos?'pos':'neg'}">${text}</span></div>`;
 }
 const FUNNEL=`<svg class="funnel" width="11" height="11" viewBox="0 0 16 16" fill="currentColor"><path d="M1.2 2.2h13.6l-5.3 6.3V14l-3 1.4V8.5z"/></svg>`;
 function updateSortArrows(){
