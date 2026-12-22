@@ -16,7 +16,7 @@
     --row:#14100a; --rowAlt:#17130c; --rowHover:#1f1a10;
     --head:#16120b;
     --line:#2c2518; --lineGold:#5a4a2a;
-    --text:#ece4d4; --soft:#c9bda3; --muted:#8c8068;
+    --text:#ece4d4; --soft:#cdc1a7; --muted:#a2977e;
     --gold:#e0a63a; --goldSoft:#c79a46; --goldDim:#7d6a40;
     --green:#56c585; --greenLine:rgba(86,197,133,.3);
     --red:#dd6a62; --redLine:rgba(221,106,98,.3);
@@ -123,6 +123,7 @@
     color:var(--muted);font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;cursor:pointer;user-select:none;
     border-bottom:1px solid var(--line)}
   th.active{color:var(--gold);box-shadow:inset 0 -2px 0 var(--gold)}
+  th.c-roi{color:var(--gold)}
   th .ar{opacity:0;margin-left:4px;font-size:9px;transition:opacity .12s}
   th:hover .ar{opacity:.45}
   th.active .ar{opacity:1;color:var(--gold)}
@@ -145,8 +146,10 @@
   .buy .tri{color:var(--green)} .sell .tri{color:var(--red)}
   .tri{font-size:9px;margin-right:4px}
   .gp{color:var(--muted);font-size:10.5px;margin-left:3px}
-  /* neutral raw prices; colour is reserved for judgment metrics (24h / Profit / ROI) */
   td.price{color:var(--soft)}
+  /* colour the two sides for fast scanning (green buy / red sell, like rs3.exchange) */
+  td.c-high{color:#8ccfa1}
+  td.c-low{color:#e39b96}
   .profitv{font-weight:600;font-size:13.5px;font-variant-numeric:tabular-nums}
   .roiv{font-weight:600;font-size:13px;font-variant-numeric:tabular-nums}
   .roiv .cr{font-size:9px;margin-right:4px;opacity:.8;vertical-align:middle}
