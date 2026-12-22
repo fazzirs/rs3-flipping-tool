@@ -299,6 +299,37 @@
   .mfoot{padding:0 22px 22px;color:var(--muted);font-size:12.5px}
   .mfoot a{color:var(--gold)}
 
+  /* ---- redesigned item detail ---- */
+  .detail{padding-bottom:32px}
+  .dtop{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 22px 0}
+  .wikilink{font-size:13px;color:var(--gold);text-decoration:none;font-weight:600}
+  .wikilink:hover{text-decoration:underline}
+  .dhero{display:flex;align-items:center;gap:20px;padding:22px;margin:14px 22px 0;position:relative;overflow:hidden;
+    background:linear-gradient(180deg,#211a10,#17120b);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+  .dhero::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+  .dhero-frame{width:78px;height:78px;flex:none;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 50% 38%,#2c2214,#16110a);border:1px solid var(--lineGold);border-radius:15px}
+  .dhero-frame img{width:52px;height:52px;object-fit:contain;filter:drop-shadow(0 3px 6px rgba(0,0,0,.55))}
+  .dhero-main{flex:1;min-width:0}
+  .dhero-main h2{margin:0;font-family:var(--display);font-size:27px;color:var(--gold);font-weight:700;letter-spacing:.5px}
+  .dhero-ex{color:var(--soft);font-size:13px;margin-top:6px;max-width:640px;line-height:1.5}
+  .dhero-meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .flipmath{display:flex;align-items:stretch;gap:10px;margin:16px 22px 0;flex-wrap:wrap}
+  .flipt{flex:1;min-width:116px;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:12px;padding:15px 16px;text-align:center}
+  .flipt.hl{border-color:var(--lineGold);background:linear-gradient(180deg,rgba(240,180,69,.1),var(--panel))}
+  .flipt .fk{font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:600}
+  .flipt .fv{font-size:21px;font-weight:800;margin-top:7px;font-variant-numeric:tabular-nums;font-family:var(--mono)}
+  .flipt .fv.g{color:var(--green)} .flipt .fv.r{color:var(--red)} .flipt .fv.mut{color:var(--muted)}
+  .flipop{display:flex;align-items:center;color:var(--goldDim);font-size:20px;font-weight:300;flex:none}
+  .dchart{margin:18px 22px 0;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+  .dchart .chartwrap{padding:16px 18px 18px}
+  .dstats{margin:18px 22px 0;border:1px solid var(--line);border-radius:14px;overflow:hidden;grid-template-columns:repeat(4,1fr)}
+  @media(max-width:700px){
+    .dhero{flex-direction:column;text-align:center}
+    .dstats,.stats{grid-template-columns:repeat(2,1fr)}
+    .pricecards{grid-template-columns:1fr}
+  }
+
   /* ---------------- footer ---------------- */
   footer{padding:18px 22px;color:var(--muted);font-size:11.5px;border-top:1px solid var(--line);
     background:linear-gradient(180deg,#120e08,#0d0a06);line-height:1.7}
@@ -1071,43 +1102,59 @@ async function openDetail(id){
        <span class="pill ${r.roi>=0?'g':'r'}" style="font-size:11px">${r.roi>=0?'+':''}${r.roi.toFixed(1)}%</span>
      </div>`).join("")+`</div></div>`:"";
   itemView.innerHTML=`
-    <div class="itempage">
-    <div class="itembar"><button class="backbtn" onclick="closeDetail()">← Back to list</button></div>
-    <div class="mhead">
-      <img src="${IMG(m.icon||name+'.png')}" onerror="this.style.visibility='hidden'">
-      <div>
+    <div class="itempage detail">
+    <div class="dtop">
+      <button class="backbtn" onclick="closeDetail()">← All items</button>
+      <a class="wikilink" href="${WIKI(name)}" target="_blank" rel="noopener">View on RuneScape Wiki ↗</a>
+    </div>
+
+    <div class="dhero">
+      <div class="dhero-frame"><img src="${IMG(m.icon||name+'.png')}" onerror="this.style.visibility='hidden'" alt=""></div>
+      <div class="dhero-main">
         <h2>${name}</h2>
-        <div class="ex">${m.examine||""}</div>
-        <div class="ex">Last traded ${ago(it.last)}</div>
+        <div class="dhero-ex">${m.examine||""}</div>
+        <div class="dhero-meta">
+          <span class="badge">${m.members?"Members":"Free to play"}</span>
+          <span class="badge">Item ID ${id}</span>
+          <span class="badge">Last traded ${ago(it.last)}</span>
+        </div>
       </div>
     </div>
-    <div style="padding:10px 22px 0"><span class="badge">${m.members?"Members":"Free to play"}</span>
-      <span class="badge">ID ${id}</span></div>
+
     <div class="pricecards">
-      <div class="pcard"><div class="k">Instabuy Price <span class="sub">sell into</span></div>
-        <div class="pv g"><span class="tri">▲</span>${gp(it.high)}<span class="gp">gp</span></div>
-        <div class="pt">${ago(p.highTime)}</div></div>
-      <div class="pcard"><div class="k">Instasell Price <span class="sub">buy at</span></div>
-        <div class="pv r"><span class="tri">▼</span>${gp(it.low)}<span class="gp">gp</span></div>
-        <div class="pt">${ago(p.lowTime)}</div></div>
+      <div class="pcard"><div class="k">Instabuy <span class="sub">sell into · higher price</span></div>
+        <div class="pv g">${gp(it.high)}<span class="gp">gp</span></div>
+        <div class="pt">updated ${ago(p.highTime)}</div></div>
+      <div class="pcard"><div class="k">Instasell <span class="sub">buy at · lower price</span></div>
+        <div class="pv r">${gp(it.low)}<span class="gp">gp</span></div>
+        <div class="pt">updated ${ago(p.lowTime)}</div></div>
     </div>
-    <div class="stats">
-      ${statCell("Margin",abbr(it.gross)+" gp")}
-      ${statCell("Tax 2%",(it.tax?"-"+abbr(it.tax):"0")+" gp")}
-      ${statCell("Profit / item",(it.profit>=0?"+":"")+abbr(it.profit)+" gp",it.profit>=0?"g":"r")}
-      ${statCell("ROI",(it.roi>=0?"+":"")+it.roi.toFixed(1)+"%",it.roi>=0?"g":"r")}
-      ${statCell("Volume (per day)",gp(it.volume))}
+
+    <div class="flipmath">
+      <div class="flipt"><div class="fk">Margin</div><div class="fv">${gp(it.gross)}</div></div>
+      <div class="flipop">−</div>
+      <div class="flipt"><div class="fk">Tax 2%</div><div class="fv mut">${it.tax?gp(it.tax):'0'}</div></div>
+      <div class="flipop">=</div>
+      <div class="flipt hl"><div class="fk">Profit / item</div><div class="fv ${it.profit>=0?'g':'r'}">${it.profit>=0?'+':''}${gp(it.profit)}</div></div>
+      <div class="flipt"><div class="fk">ROI</div><div class="fv ${it.roi>=0?'g':'r'}">${it.roi>=0?'+':''}${it.roi.toFixed(1)}%</div></div>
+    </div>
+
+    <div class="dchart">
+      <div class="chartwrap" id="chartwrap"><div class="ctitle">Loading price history…</div></div>
+    </div>
+
+    <div class="stats dstats">
+      ${statCell("Daily volume",gp(it.volume))}
       ${statCell("Buy limit (4h)",it.limit?gp(it.limit):"—")}
       ${statCell("Limit cost",it.limit?abbr(it.low*it.limit)+" gp":"—")}
-      ${statCell("Potential profit",abbr(it.potential)+" gp",it.potential>0?"g":"")}
+      ${statCell("Potential profit",(it.potential>=0?"+":"")+abbr(it.potential)+" gp",it.potential>0?"g":"")}
       ${statCell("High alch",m.highalch?gp(m.highalch)+" gp":"—")}
       ${statCell("Low alch",m.lowalch?gp(m.lowalch)+" gp":"—")}
       ${statCell("GE value",m.value?gp(m.value)+" gp":"—")}
       ${statCell("Members",m.members?"Yes":"No")}
     </div>
-    <div class="chartwrap" id="chartwrap"><div class="ctitle">Loading price history…</div></div>
+
     ${relHtml}
-    <div class="mfoot"><a href="${WIKI(name)}" target="_blank" rel="noopener">View on RuneScape Wiki ↗</a></div>
     </div>`;
   showView("item");
   try{
