@@ -291,6 +291,7 @@
   .rcard img{width:28px;height:28px;object-fit:contain}
   .rcard .rn{font-size:12px;color:var(--gold);font-weight:600;margin:6px 0 4px;white-space:normal;line-height:1.25;min-height:30px}
   .rcard .rp{font-size:12px;color:var(--text);font-variant-numeric:tabular-nums;margin-bottom:6px}
+  .rchg{font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
   .mfoot{padding:0 22px 22px;color:var(--muted);font-size:12.5px}
   .mfoot a{color:var(--gold)}
 
@@ -319,6 +320,14 @@
   .flipt .fv{font-size:20px;font-weight:700;margin-top:7px;font-variant-numeric:tabular-nums;font-family:var(--mono)}
   .flipt .fv.g{color:var(--green)} .flipt .fv.r{color:var(--red)} .flipt .fv.mut{color:var(--muted)}
   .flipop{display:flex;align-items:center;color:var(--muted);font-size:18px;font-weight:300;flex:none}
+  .presswrap{margin:16px 22px 0}
+  .presshead{display:flex;justify-content:space-between;font-size:12px;color:var(--soft);margin-bottom:7px}
+  .pressbar{display:flex;height:26px;border:1px solid var(--line);border-radius:var(--rsm);overflow:hidden;font-size:11px;font-weight:600}
+  .pb-buy{background:rgba(86,197,133,.28);color:#9fe0b8;display:flex;align-items:center;justify-content:center}
+  .pb-sell{background:rgba(221,106,98,.28);color:#eca9a3;display:flex;align-items:center;justify-content:center}
+  .presslegend{display:flex;gap:18px;margin-top:7px;font-size:11.5px;color:var(--muted)}
+  .presslegend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:middle}
+  .presslegend .pl-buy{background:var(--green)} .presslegend .pl-sell{background:var(--red)}
   .dchart{margin:18px 22px 0;background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
   .dchart .chartwrap{padding:16px 18px 18px}
   .dstats{margin:18px 22px 0;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;grid-template-columns:repeat(4,1fr)}
@@ -1146,7 +1155,7 @@ async function fetchSeries(id,lookback){
   const arr=Array.isArray(r)?r:(r.data||[]);
   const pts=arr
     .filter(d=>d.avgHighPrice!=null||d.avgLowPrice!=null)
-    .map(d=>({t:d.timestamp*1000,high:d.avgHighPrice,low:d.avgLowPrice,vol:(d.highPriceVolume||0)+(d.lowPriceVolume||0)}));
+    .map(d=>({t:d.timestamp*1000,high:d.avgHighPrice,low:d.avgLowPrice,bvol:d.highPriceVolume||0,svol:d.lowPriceVolume||0,vol:(d.highPriceVolume||0)+(d.lowPriceVolume||0)}));
   DET.series[lookback]=pts;
   return pts;
 }
@@ -1215,6 +1224,17 @@ function buildChart(points,range){
     <div class="chartip" style="display:none"></div>
     </div>`;
 }
+// buy/sell pressure: instabuy trade volume vs instasell trade volume over the shown window
+function pressureHtml(pts){
+  let b=0,s=0; (pts||[]).forEach(p=>{b+=p.bvol||0;s+=p.svol||0;});
+  const tot=b+s; if(tot<=0)return `<div class="presshead"><span>Buy / sell pressure</span><span class="mut">no recent volume</span></div>`;
+  const bp=Math.round(b/tot*100),sp=100-bp;
+  const lean=bp>=58?"Buyers in control":sp>=58?"Sellers in control":"Fairly balanced";
+  return `<div class="presshead"><span>Buy / sell pressure</span><span class="mut">${lean} · this range</span></div>
+    <div class="pressbar"><div class="pb-buy" style="width:${bp}%">${bp>=12?bp+"%":""}</div><div class="pb-sell" style="width:${sp}%">${sp>=12?sp+"%":""}</div></div>
+    <div class="presslegend"><span><i class="pl-buy"></i>Instabuys ${abbr(b)}</span><span><i class="pl-sell"></i>Instasells ${abbr(s)}</span></div>`;
+}
+function fillPressure(){const el=document.getElementById("pressurebox");if(el)el.innerHTML=pressureHtml(seriesForRange(DET.range));}
 function chartGeoX(t){const g=DET.geo;return g.padL+((t-g.t0)/(g.t1-g.t0||1))*(g.W-g.padL-g.padR);}
 function chartGeoY(p){const g=DET.geo,r=(p-g.pMin)/((g.pMax-g.pMin)||1);return g.padT+(1-r)*(g.H-g.padT-g.padB-g.volH);}
 function wireChart(){
@@ -1252,7 +1272,7 @@ async function setRange(r){
   try{
     await fetchSeries(id,RANGE_CFG[r].lookback);
     if(DET.id!==id)return; // user navigated away
-    w.innerHTML=buildChart(seriesForRange(r),r); wireChart();
+    w.innerHTML=buildChart(seriesForRange(r),r); wireChart(); fillPressure();
   }catch(e){ w.innerHTML=`<div class="ctitle neg">Could not load price history.</div>`; }
 }
 
@@ -1306,7 +1326,7 @@ async function openDetail(id){
        <img loading="lazy" src="${IMG(r.icon)}" onerror="this.style.visibility='hidden'">
        <div class="rn">${r.name}</div>
        <div class="rp">${gp(r.low)} gp</div>
-       <span class="pill ${r.roi>=0?'g':'r'}" style="font-size:11px">${r.roi>=0?'+':''}${r.roi.toFixed(1)}%</span>
+       <span class="rchg ${r.roi>=0?'pos':'neg'}">${r.roi>=0?'+':''}${r.roi.toFixed(1)}%</span>
      </div>`).join("")+`</div></div>`:"";
   itemView.innerHTML=`
     <div class="itempage detail">
@@ -1351,6 +1371,7 @@ async function openDetail(id){
       <div class="flipt hl ${conf.low?'dim':''}"><div class="fk">Profit / item</div><div class="fv ${it.profit>=0?'g':'r'}">${it.profit>=0?'+':''}${gp(it.profit)}</div></div>
       <div class="flipt ${conf.low?'dim':''}"><div class="fk">ROI</div><div class="fv ${it.roi>=0?'g':'r'}">${it.roi>=0?'+':''}${it.roi.toFixed(1)}%</div></div>
     </div>
+    <div class="presswrap" id="pressurebox"></div>
 
     <div class="dchart">
       <div class="chartwrap" id="chartwrap"><div class="ctitle">Loading price history…</div></div>
@@ -1373,7 +1394,7 @@ async function openDetail(id){
   try{
     await fetchSeries(id,RANGE_CFG[DET.range].lookback);
     if(DET.id!==id)return; // user navigated away before fetch finished
-    const w=document.getElementById("chartwrap"); if(w){w.innerHTML=buildChart(seriesForRange(DET.range),DET.range);wireChart();}
+    const w=document.getElementById("chartwrap"); if(w){w.innerHTML=buildChart(seriesForRange(DET.range),DET.range);wireChart();fillPressure();}
   }catch(e){
     const w=document.getElementById("chartwrap"); if(w)w.innerHTML=`<div class="ctitle neg">Could not load price history.</div>`;
   }
