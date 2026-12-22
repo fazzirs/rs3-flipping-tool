@@ -108,6 +108,12 @@
   .fnum{display:flex;align-items:center;gap:8px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:7px 12px}
   .fnum span{font-size:9.5px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);font-weight:600}
   .fnum input{width:86px;background:none;border:none;color:var(--text);font-size:13.5px;outline:none;font-variant-numeric:tabular-nums}
+  /* consolidated filter group */
+  .filtergroup{gap:13px}
+  .fmini{display:flex;flex-direction:column;gap:3px;text-transform:none;letter-spacing:0}
+  .fmini span{font-size:9px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);font-weight:700}
+  .fmini input{width:66px;background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:5px 8px;color:var(--text);font-size:12.5px;outline:none;font-variant-numeric:tabular-nums;transition:.15s;font-family:var(--mono)}
+  .fmini input:focus{border-color:var(--gold);box-shadow:0 0 0 2px rgba(240,180,69,.12)}
   /* custom dropdown */
   .dd{position:relative}
   .dd-btn{font-family:var(--ui);background:none;border:none;color:var(--text);font-size:13.5px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px;padding:0}
@@ -118,9 +124,12 @@
     background:linear-gradient(90deg,transparent,var(--goldDim),transparent)}
   .dd.open .dd-menu{display:block;animation:pop .14s ease}
   @keyframes pop{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
-  .dd-opt{padding:9px 12px;border-radius:8px;font-size:13.5px;color:var(--soft);cursor:pointer;white-space:nowrap}
+  .dd-opt{display:flex;align-items:center;padding:8px 12px;border-radius:8px;font-size:13.5px;color:var(--soft);cursor:pointer;white-space:nowrap}
   .dd-opt:hover{background:var(--rowHover);color:var(--text)}
   .dd-opt.sel{color:var(--gold);font-weight:700}
+  .dd-ic{width:17px;height:17px;object-fit:contain;margin-right:9px;flex:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))}
+  .dd-btn .dd-ic{margin-right:8px}
+  .dd-lab{white-space:nowrap}
   .dd-head{padding:9px 12px 4px;font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--goldDim);font-weight:700}
 
   /* buttons */
@@ -345,10 +354,13 @@
   <button class="btn2" id="resetFilters">↺ Reset</button>
   <span class="tbsep"></span>
   <input class="fsearch" type="search" id="q" placeholder="Search item…">
-  <div class="fnum"><span>Min margin</span><input type="number" id="minMargin" value="0"></div>
-  <div class="fnum"><span>Min volume</span><input type="number" id="minVol" value="100"></div>
-  <div class="fnum"><span>Min price</span><input type="number" id="minPrice" value="0"></div>
-  <div class="fnum"><span>Max price</span><input type="number" id="maxPrice" value="0" title="0 = no cap"></div>
+  <div class="tbgroup filtergroup">
+    <span class="tbl">Filters</span>
+    <label class="fmini"><span>Margin ≥</span><input type="number" id="minMargin" value="0"></label>
+    <label class="fmini"><span>Volume ≥</span><input type="number" id="minVol" value="100"></label>
+    <label class="fmini"><span>Min gp</span><input type="number" id="minPrice" value="0"></label>
+    <label class="fmini"><span>Max gp</span><input type="number" id="maxPrice" value="0" title="0 = no cap"></label>
+  </div>
   <div class="dd" id="gearWrap" style="margin-left:auto">
     <button class="btn2" id="gearBtn" title="Settings">⚙</button>
     <div class="dd-menu" id="gearMenu" style="right:0;left:auto;min-width:240px">
@@ -750,19 +762,26 @@ const BUILTIN={
 };
 let PRESETS=JSON.parse(localStorage.getItem("rs3flip_presets")||"{}");
 
-/* custom dropdown component */
+/* custom dropdown component (RS3-wiki icons supported via o.icon) */
+function ddIc(o){return o&&o.icon?`<img class="dd-ic" src="${o.icon}" onerror="this.style.display='none'" alt="">`:"";}
 function renderDD(ddId,hiddenId,opts,onPick){
   const dd=document.getElementById(ddId),hidden=document.getElementById(hiddenId);
   const cur=opts.find(o=>!o.head&&o.v===hidden.value)||opts.find(o=>!o.head);
-  dd.innerHTML=`<button type="button" class="dd-btn">${cur?cur.label:""}<span class="dd-ar">▾</span></button>
-    <div class="dd-menu">${opts.map(o=>o.head?`<div class="dd-head">${o.head}</div>`:`<div class="dd-opt${o.v===hidden.value?' sel':''}" data-v="${o.v}">${o.label}</div>`).join("")}</div>`;
+  dd.innerHTML=`<button type="button" class="dd-btn">${ddIc(cur)}<span class="dd-lab">${cur?cur.label:""}</span><span class="dd-ar">▾</span></button>
+    <div class="dd-menu">${opts.map(o=>o.head?`<div class="dd-head">${o.head}</div>`:`<div class="dd-opt${o.v===hidden.value?' sel':''}" data-v="${o.v}">${ddIc(o)}${o.label}</div>`).join("")}</div>`;
   dd.querySelector(".dd-btn").onclick=e=>{e.stopPropagation();const open=dd.classList.contains("open");document.querySelectorAll(".dd.open").forEach(x=>x.classList.remove("open"));dd.classList.toggle("open",!open);};
   dd.querySelectorAll(".dd-opt").forEach(el=>el.onclick=()=>{hidden.value=el.dataset.v;dd.classList.remove("open");syncDD(ddId,hiddenId,opts);onPick(el.dataset.v);});
 }
 function syncDD(ddId,hiddenId,opts){
   const dd=document.getElementById(ddId),hidden=document.getElementById(hiddenId);
   const cur=opts.find(o=>!o.head&&o.v===hidden.value)||opts.find(o=>!o.head);
-  const btn=dd.querySelector(".dd-btn"); if(btn&&cur)btn.childNodes[0].nodeValue=cur.label;
+  const btn=dd.querySelector(".dd-btn");
+  if(btn&&cur){
+    const lab=btn.querySelector(".dd-lab"); if(lab)lab.textContent=cur.label;
+    let ic=btn.querySelector(".dd-ic");
+    if(cur.icon){ if(!ic){ic=new Image();ic.className="dd-ic";ic.alt="";btn.insertBefore(ic,btn.firstChild);} ic.src=cur.icon; ic.style.display=""; }
+    else if(ic){ic.remove();}
+  }
   dd.querySelectorAll(".dd-opt").forEach(el=>el.classList.toggle("sel",el.dataset.v===hidden.value));
 }
 document.addEventListener("click",()=>document.querySelectorAll(".dd.open").forEach(x=>x.classList.remove("open")));
@@ -770,12 +789,21 @@ document.addEventListener("click",()=>document.querySelectorAll(".dd.open").forE
 const LIST_OPTS=[{v:"all",label:"Full Catalog"},{v:"fav",label:"Favorites"},{v:"members",label:"Members only"},{v:"f2p",label:"Free to play"}];
 renderDD("ddList","listMode",LIST_OPTS,()=>renderReset());
 
-const PRESET_ICONS={"High Volume Profit":"📊","High Volume High ROI":"📈","Big Ticket":"💎","Big Ticket High ROI":"💰","F2P Items":"⭐","Most Traded":"🔥","High Alch Profit":"✨"};
+// RS3 Wiki item icons (all verified to resolve via Special:FilePath)
+const PRESET_ICONS={
+  "High Volume Profit":IMG("Cannonball.png"),
+  "High Volume High ROI":IMG("Feather.png"),
+  "Big Ticket":IMG("Onyx.png"),
+  "Big Ticket High ROI":IMG("Dragonstone.png"),
+  "F2P Items":IMG("Fire rune.png"),
+  "Most Traded":IMG("Nature rune.png"),
+  "High Alch Profit":IMG("Gold bar.png")
+};
 function presetOpts(){
-  const o=[{v:"",label:"📄 All Items"},{head:"Flipping"}];
-  for(const n in BUILTIN)o.push({v:n,label:(PRESET_ICONS[n]||"•")+" "+n});
+  const o=[{v:"",label:"All Items",icon:IMG("Coins 10000.png")},{head:"Flipping"}];
+  for(const n in BUILTIN)o.push({v:n,label:n,icon:PRESET_ICONS[n]});
   const mine=Object.keys(PRESETS);
-  if(mine.length){o.push({head:"My presets"});mine.forEach(n=>o.push({v:n,label:"🔖 "+n}));}
+  if(mine.length){o.push({head:"My presets"});mine.forEach(n=>o.push({v:n,label:n,icon:IMG("Coins 250.png")}));}
   return o;
 }
 function initPresetDD(){renderDD("ddPreset","presetSel",presetOpts(),v=>applyFilters(v?(BUILTIN[v]||PRESETS[v]):DEFAULTS));}
