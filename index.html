@@ -156,6 +156,11 @@
   td[title]{cursor:default}
   tbody tr[data-id] td[title]{cursor:pointer}
   .c-exp,.c-fav,.c-rank{width:1%;white-space:nowrap}
+  .c-spark{width:72px;text-align:center}
+  .spark{display:inline-block;line-height:0}
+  .spark svg{display:block;margin:0 auto}
+  .sparkna{color:var(--muted);font-size:11px}
+  th.c-spark{cursor:default;text-align:center}
   td.c-rank{color:var(--muted);font-size:11.5px;text-align:left;padding-right:4px}
   th.c-rank{text-align:left}
   .chev{display:inline-block;cursor:pointer;color:var(--muted);transition:transform .15s,color .12s;font-size:12px}
@@ -294,6 +299,12 @@
   .dtop{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 22px 0}
   .wikilink{font-size:13px;color:var(--gold);text-decoration:none;font-weight:600}
   .wikilink:hover{text-decoration:underline}
+  .dactions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .warnflag{color:#d8a24a;font-size:10px;margin-left:5px;cursor:help}
+  .confbadge{border-color:var(--redLine);color:#e6a39e;background:rgba(221,106,98,.08);cursor:help}
+  .flipt.dim{opacity:.5}
+  .pt.aging{color:#d8a24a}
+  .pt.stale{color:var(--red)}
   .dhero{display:flex;align-items:center;gap:18px;padding:20px 22px;margin:14px 22px 0;background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
   .dhero-frame{width:72px;height:72px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--bg);border:1px solid var(--line);border-radius:var(--r)}
   .dhero-frame img{width:48px;height:48px;object-fit:contain}
@@ -412,13 +423,14 @@
       <th class="c-tax" data-k="tax" title="2% RS3 seller tax (items under 50gp are exempt)">Tax <span class="ar">▾</span></th>
       <th class="c-profit active" data-k="profit" title="Profit per item = Margin − tax">Profit <span class="ar">▾</span></th>
       <th class="c-roi" data-k="roi" title="Return on investment: profit ÷ buy price">ROI % <span class="ar">▾</span></th>
+      <th class="c-spark" title="7-day Instabuy price trend">7d</th>
       <th class="c-volume" data-k="volume" title="Units traded per day">Volume <span class="ar">▾</span></th>
       <th class="c-liq" data-k="liquidity" title="Daily volume ÷ buy limit: how quickly you can flip the full limit">Liquidity <span class="ar">▾</span></th>
       <th class="c-limit" data-k="limit" title="Grand Exchange buy limit per 4 hours">Limit <span class="ar">▾</span></th>
       <th class="c-potential" data-k="potential" title="Profit × buy limit: max profit per 4h limit">Potential profit <span class="ar">▾</span></th>
       <th class="c-last" data-k="last" title="Time since the last recorded trade">Last trade <span class="ar">▾</span></th>
     </tr></thead>
-    <tbody id="rows"><tr><td colspan="16" class="loader">Fetching live Grand Exchange data…</td></tr></tbody>
+    <tbody id="rows"><tr><td colspan="17" class="loader">Fetching live Grand Exchange data…</td></tr></tbody>
   </table>
 </div>
 <button id="loadMore" class="loadmore" style="display:none">Load more</button>
@@ -484,6 +496,36 @@ let LAST_LIST=[];
 const expanded=new Set();
 let PX_PREV={}; // last-seen high/low/profit per item, for live tick-flash
 const HIST={};
+
+/* ---- inline row sparklines (7-day Instabuy trend), lazy-loaded + cached ---- */
+let SPARK={},sparkQueue=[],sparkActive=0,sparkObs=null;
+function sparkSvg(pts){
+  if(!pts||pts.length<2)return '<span class="sparkna">—</span>';
+  const W=66,H=22,p=2,mn=Math.min(...pts),mx=Math.max(...pts);
+  const X=i=>p+i/(pts.length-1)*(W-2*p);
+  const Y=v=>p+(1-(v-mn)/((mx-mn)||1))*(H-2*p);
+  const d=pts.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join(' ');
+  const up=pts[pts.length-1]>=pts[0];
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><path d="${d}" fill="none" stroke="${up?'#56c585':'#dd6a62'}" stroke-width="1.3"/></svg>`;
+}
+function drawSpark(id){document.querySelectorAll('.spark[data-spark="'+id+'"]').forEach(el=>{el.innerHTML=sparkSvg(SPARK[id]);});}
+async function fetchSpark(id){
+  try{const r=await getJSON(API+"/timeseries?id="+id+"&lookback=7d");
+    const arr=Array.isArray(r)?r:(r.data||[]);
+    SPARK[id]=arr.map(d=>d.avgHighPrice).filter(v=>v!=null);
+  }catch(e){SPARK[id]=[];}
+  drawSpark(id);
+}
+function pumpSpark(){while(sparkActive<4&&sparkQueue.length){const id=sparkQueue.shift();sparkActive++;fetchSpark(id).finally(()=>{sparkActive--;pumpSpark();});}}
+function observeSparks(){
+  if(!("IntersectionObserver" in window))return;
+  if(sparkObs)sparkObs.disconnect();
+  sparkObs=new IntersectionObserver(ents=>{
+    ents.forEach(e=>{ if(!e.isIntersecting)return; const id=+e.target.dataset.spark;
+      if(SPARK[id]){drawSpark(id);} else if(!sparkQueue.includes(id)){sparkQueue.push(id);pumpSpark();} });
+  },{rootMargin:"120px"});
+  document.querySelectorAll('.spark').forEach(el=>{if(!SPARK[el.dataset.spark])sparkObs.observe(el);});
+}
 /* rs3.exchange-style default: show the key flipping columns, tuck the rest behind the gear menu */
 const DEFAULT_HIDDEN=["chg","tax","liq","last"];
 let SETTINGS=JSON.parse(localStorage.getItem("rs3flip_settings")||'{"pageSize":100,"hidden":null}');
@@ -666,7 +708,7 @@ function render(){
     const lm=document.getElementById("listMode").value;
     const msg=lm==="fav"?"No favorites yet. Click the ★ on any item to add it here."
       :"No items match your filters. Try lowering the minimums or hit Reset.";
-    document.getElementById("rows").innerHTML=`<tr><td colspan="16" class="empty">${msg}</td></tr>`;
+    document.getElementById("rows").innerHTML=`<tr><td colspan="17" class="empty">${msg}</td></tr>`;
     document.getElementById("count").textContent="0 items match";
     document.getElementById("loadMore").style.display="none";
     updateSortArrows(); return;
@@ -690,6 +732,7 @@ function render(){
     const pv=PX_PREV[it.id];
     const flash=(cur,prev)=>prev==null||cur===prev?"":(cur>prev?" flash-up":" flash-down");
     const fH=pv?flash(it.high,pv.high):"", fL=pv?flash(it.low,pv.low):"", fP=pv?flash(it.profit,pv.profit):"";
+    const lowConf=(it.volume<(it.limit||50))||it.roi>60||(it.last&&(Date.now()/1000-it.last)>3600);
     let row=`<tr data-id="${it.id}">
       <td class="c-exp l"><span class="chev ${exp?'open':''}" data-exp="${it.id}">▸</span></td>
       <td class="c-fav l"><span class="star ${FAV.has(it.id)?'on':''}" data-id="${it.id}">${FAV.has(it.id)?'★':'☆'}</span></td>
@@ -702,18 +745,20 @@ function render(){
       <td class="c-gross mono price" title="${gp(it.gross)} gp spread">${abbr(it.gross)}</td>
       <td class="c-tax mono mut" title="${it.tax?gp(it.tax)+' gp':'no tax (under 50gp)'}">${it.tax?'-'+abbr(it.tax):'0'}</td>
       <td class="c-profit mono${fP}" title="${gp(it.profit)} gp per item"><b class="profitv ${it.profit>=0?'pos':'neg'}">${it.profit>=0?'+':''}${abbr(it.profit)}</b></td>
-      <td class="c-roi mono" title="${it.roi.toFixed(2)}% return on buy price"><span class="roiv ${it.roi>=0?'pos':'neg'}"><span class="cr">${it.roi>=0?'▲':'▼'}</span>${Math.abs(it.roi).toFixed(1)}%</span></td>
+      <td class="c-roi mono" title="${it.roi.toFixed(2)}% return on buy price"><span class="roiv ${it.roi>=0?'pos':'neg'}"><span class="cr">${it.roi>=0?'▲':'▼'}</span>${Math.abs(it.roi).toFixed(1)}%</span>${lowConf?'<span class="warnflag" title="Low confidence: possibly stale prices, low volume, or an outlier spread">⚠</span>':''}</td>
+      <td class="c-spark"><span class="spark" data-spark="${it.id}">${SPARK[it.id]?sparkSvg(SPARK[it.id]):''}</span></td>
       <td class="c-volume mono price" title="${gp(it.volume)} traded per day">${abbr(it.volume)}</td>
       <td class="c-liq mono mut" title="daily volume ÷ buy limit (how fast you can turn it over)">${abbr(Math.round(it.liquidity))}</td>
       <td class="c-limit mono mut" title="${it.limit?gp(it.limit)+' per 4 hours':'unknown'}">${it.limit?gp(it.limit):'—'}</td>
       <td class="c-potential"><div class="pot" title="${scenario?abbr(potVal)+' gp — fills ~'+gp(it._fillQty)+' in the window':gp(it.potential)+' gp (profit × buy limit per 4h)'}"><span class="mono ${potVal>0?'':'mut'}">${abbr(potVal)}</span><span class="potbar"><i style="width:${pw}%"></i></span></div></td>
       <td class="c-last mono mut">${ago(it.last)}</td>
     </tr>`;
-    if(exp)row+=`<tr class="exprow"><td colspan="16"><div class="expbox" id="exp-${it.id}">Loading chart…</div></td></tr>`;
+    if(exp)row+=`<tr class="exprow"><td colspan="17"><div class="expbox" id="exp-${it.id}">Loading chart…</div></td></tr>`;
     return row;
   }).join("");
 
   top.forEach(it=>{if(expanded.has(it.id))fillExpand(it.id);});
+  observeSparks();
   updateSortArrows();
   PX_PREV={}; items.forEach(it=>{PX_PREV[it.id]={high:it.high,low:it.low,profit:it.profit};});
   saveView();
@@ -1227,9 +1272,33 @@ function relatedItems(id){
   return scored.slice(0,12).map(x=>x.it);
 }
 
+function toggleFav(id){
+  if(FAV.has(id))FAV.delete(id);else FAV.add(id);
+  localStorage.setItem("rs3flip_fav",JSON.stringify([...FAV]));
+  const b=document.getElementById("favBtn"); if(b)b.textContent=FAV.has(id)?"★ Favorited":"☆ Favorite";
+  render();
+}
+function alertFor(id){
+  const m=MAP[id]||{}; showView("alerts");
+  const ai=document.getElementById("aItem"); if(ai)ai.value=m.name||"";
+  const ap=document.getElementById("aPrice"); if(ap)ap.focus();
+}
+// flag flips whose numbers are probably stale/outliers rather than real
+function confidence(it,p){
+  const nowS=Date.now()/1000;
+  const ageHigh=p.highTime?nowS-p.highTime:Infinity, ageLow=p.lowTime?nowS-p.lowTime:Infinity;
+  const reasons=[];
+  if(ageHigh>3600||ageLow>3600)reasons.push("one side hasn’t traded in over an hour");
+  if((it.volume||0)<(it.limit||50))reasons.push("very low daily volume");
+  if(it.roi>60)reasons.push("an unusually large spread");
+  return {low:reasons.length>0,reasons,ageHigh,ageLow};
+}
+function freshCls(a){return a>3600?"stale":(a>900?"aging":"");}
+
 async function openDetail(id){
   DET={id,series:{},range:"1M"};
   const m=MAP[id]||{}; const p=LATEST[id]||{}; const it=items.find(x=>x.id===id)||{};
+  const conf=confidence(it,p);
   const name=m.name||("Item "+id);
   const rel=relatedItems(id);
   const relHtml=rel.length?`<div class="relwrap"><div class="ctitle"><span>Related items</span></div><div class="related">`+
@@ -1243,7 +1312,11 @@ async function openDetail(id){
     <div class="itempage detail">
     <div class="dtop">
       <button class="backbtn" onclick="closeDetail()">← All items</button>
-      <a class="wikilink" href="${WIKI(name)}" target="_blank" rel="noopener">View on RuneScape Wiki ↗</a>
+      <div class="dactions">
+        <button class="btn2" id="favBtn" onclick="toggleFav(${id})">${FAV.has(id)?"★ Favorited":"☆ Favorite"}</button>
+        <button class="btn2" onclick="alertFor(${id})">🔔 Set alert</button>
+        <a class="wikilink" href="${WIKI(name)}" target="_blank" rel="noopener">Wiki ↗</a>
+      </div>
     </div>
 
     <div class="dhero">
@@ -1254,7 +1327,9 @@ async function openDetail(id){
         <div class="dhero-meta">
           <span class="badge">${m.members?"Members":"Free to play"}</span>
           <span class="badge">Item ID ${id}</span>
+          <span class="badge">${gp(it.volume)} traded/day</span>
           <span class="badge">Last traded ${ago(it.last)}</span>
+          ${conf.low?`<span class="badge confbadge" title="${conf.reasons.join('; ')} — may be stale or an outlier, not a reliable flip">⚠ Low confidence</span>`:""}
         </div>
       </div>
     </div>
@@ -1262,10 +1337,10 @@ async function openDetail(id){
     <div class="pricecards">
       <div class="pcard"><div class="k">Instabuy <span class="sub">sell into · higher price</span></div>
         <div class="pv g">${gp(it.high)}<span class="gp">gp</span></div>
-        <div class="pt">updated ${ago(p.highTime)}</div></div>
+        <div class="pt ${freshCls(conf.ageHigh)}">updated ${ago(p.highTime)}</div></div>
       <div class="pcard"><div class="k">Instasell <span class="sub">buy at · lower price</span></div>
         <div class="pv r">${gp(it.low)}<span class="gp">gp</span></div>
-        <div class="pt">updated ${ago(p.lowTime)}</div></div>
+        <div class="pt ${freshCls(conf.ageLow)}">updated ${ago(p.lowTime)}</div></div>
     </div>
 
     <div class="flipmath">
@@ -1273,8 +1348,8 @@ async function openDetail(id){
       <div class="flipop">−</div>
       <div class="flipt"><div class="fk">Tax 2%</div><div class="fv mut">${it.tax?gp(it.tax):'0'}</div></div>
       <div class="flipop">=</div>
-      <div class="flipt hl"><div class="fk">Profit / item</div><div class="fv ${it.profit>=0?'g':'r'}">${it.profit>=0?'+':''}${gp(it.profit)}</div></div>
-      <div class="flipt"><div class="fk">ROI</div><div class="fv ${it.roi>=0?'g':'r'}">${it.roi>=0?'+':''}${it.roi.toFixed(1)}%</div></div>
+      <div class="flipt hl ${conf.low?'dim':''}"><div class="fk">Profit / item</div><div class="fv ${it.profit>=0?'g':'r'}">${it.profit>=0?'+':''}${gp(it.profit)}</div></div>
+      <div class="flipt ${conf.low?'dim':''}"><div class="fk">ROI</div><div class="fv ${it.roi>=0?'g':'r'}">${it.roi>=0?'+':''}${it.roi.toFixed(1)}%</div></div>
     </div>
 
     <div class="dchart">
@@ -1331,7 +1406,7 @@ async function init(){
   }
   catch(e){
     if(!cachedTs){
-      document.getElementById("rows").innerHTML=`<tr><td colspan="16" class="loader neg">Could not load data: ${e.message}</td></tr>`;
+      document.getElementById("rows").innerHTML=`<tr><td colspan="17" class="loader neg">Could not load data: ${e.message}</td></tr>`;
       document.getElementById("status").textContent="Error";
     }else{
       document.getElementById("status").innerHTML=`<b style="color:var(--gold)">Offline</b> · showing cached prices`;
