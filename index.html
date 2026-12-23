@@ -468,6 +468,10 @@
   .dc-dose{position:absolute;right:-5px;bottom:-5px;background:var(--panel2);border:1px solid var(--lineGold);border-radius:50%;min-width:15px;height:15px;padding:0 2px;display:flex;align-items:center;justify-content:center;font-size:9px;color:var(--gold);font-family:var(--mono);font-weight:700}
   .dc-arrow{color:var(--muted);font-size:13px}
   .dc-plus{color:var(--muted);font-size:12px;margin:0 1px}
+  .rc-name{display:flex;align-items:center;gap:10px}
+  .rc-ico{width:30px;height:30px;object-fit:contain;flex:none}
+  .rc-req{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:12.5px;color:var(--soft)}
+  .rc-req img{width:16px;height:16px;object-fit:contain}
   .dc-name{color:var(--gold);font-weight:600;margin-left:6px;text-decoration:none;font-size:13.5px}
   .dc-name:hover{text-decoration:underline}
   .dc-sub{font-size:10px;color:var(--muted);margin-top:1px}
@@ -1980,16 +1984,16 @@ function renderDecant(){
 
 /* ---------- Recipes (buy ingredients → make → sell) ---------- */
 const RECIPES=[
-  {p:"Water battlestaff",in:[["Battlestaff",1],["Water orb",1]]},
-  {p:"Air battlestaff",in:[["Battlestaff",1],["Air orb",1]]},
-  {p:"Earth battlestaff",in:[["Battlestaff",1],["Earth orb",1]]},
-  {p:"Fire battlestaff",in:[["Battlestaff",1],["Fire orb",1]]},
-  {p:"Rune dart",in:[["Rune dart tip",1],["Feather",1]]},
-  {p:"Adamant dart",in:[["Adamant dart tip",1],["Feather",1]]},
-  {p:"Green dragonhide body",in:[["Green dragon leather",3]]},
-  {p:"Blue dragonhide body",in:[["Blue dragon leather",3]]},
-  {p:"Red dragonhide body",in:[["Red dragon leather",3]]},
-  {p:"Black dragonhide body",in:[["Black dragon leather",3]]}
+  {p:"Water battlestaff",s:"Crafting",lvl:54,in:[["Battlestaff",1],["Water orb",1]]},
+  {p:"Earth battlestaff",s:"Crafting",lvl:58,in:[["Battlestaff",1],["Earth orb",1]]},
+  {p:"Fire battlestaff",s:"Crafting",lvl:62,in:[["Battlestaff",1],["Fire orb",1]]},
+  {p:"Air battlestaff",s:"Crafting",lvl:66,in:[["Battlestaff",1],["Air orb",1]]},
+  {p:"Rune dart",s:"Fletching",lvl:81,in:[["Rune dart tip",1],["Feather",1]]},
+  {p:"Adamant dart",s:"Fletching",lvl:67,in:[["Adamant dart tip",1],["Feather",1]]},
+  {p:"Green dragonhide body",s:"Crafting",lvl:63,in:[["Green dragon leather",3]]},
+  {p:"Blue dragonhide body",s:"Crafting",lvl:71,in:[["Blue dragon leather",3]]},
+  {p:"Red dragonhide body",s:"Crafting",lvl:77,in:[["Red dragon leather",3]]},
+  {p:"Black dragonhide body",s:"Crafting",lvl:84,in:[["Black dragon leather",3]]}
 ];
 function renderRecipes(){
   const tax=p=>p>=50?Math.floor(p*0.02):0;
@@ -1997,29 +2001,32 @@ function renderRecipes(){
     const prod=priceByName(r.p);
     let cost=0,missing=!prod;
     const ings=r.in.map(([n,q])=>{const it=priceByName(n);if(!it)missing=true;else cost+=it.low*q;return {name:n,q,it};});
-    if(missing)return {p:r.p,ings,missing:true};
+    if(missing)return {r,ings,missing:true};
     const sell=prod.high-tax(prod.high);
     const profit=sell-cost, roi=cost>0?profit/cost*100:0;
     const vol=prod.volume||0, limit=prod.limit||0;
-    return {p:r.p,ings,cost,sell,profit,roi,vol,limit,last:prod.last,id:prod.id,icon:prod.icon,missing:false};
+    return {r,ings,cost,sell,profit,roi,vol,limit,last:prod.last,id:prod.id,icon:prod.icon,missing:false};
   }).sort((a,b)=>(a.missing-b.missing)||(b.profit-a.profit));
   document.getElementById("recipeNote").innerHTML=`<b>Recipes</b> · buy the ingredients, make the item, sell it (2% tax) · live GE prices.`;
   document.getElementById("recipeTableWrap").innerHTML=`<table class="traintbl rtbl"><thead><tr>
-      <th class="l">#</th><th class="l">Recipe</th><th>Cost</th><th class="l">Liquidity</th><th>Profit</th><th>ROI</th><th>Traded</th>
+      <th class="l">#</th><th class="l">Item</th><th class="l">Recipe</th><th>Cost</th><th class="l">Liquidity</th><th>Profit</th><th>ROI</th><th class="l">Requires</th><th>Traded</th>
     </tr></thead><tbody>`+
-    rows.map((r,i)=>{
-      if(r.missing)return `<tr><td class="l mut mono">${i+1}</td><td class="l"><div class="dc-trans">${r.ings.map(g=>g.name).join(" + ")} <a class="dc-name">→ ${r.p}</a></div></td><td colspan="5" class="mut">live price unavailable</td></tr>`;
-      const pr=r.profit>=0, liq=liqLabel(r.vol);
-      const sellT=(r.limit>0&&r.vol>0)?r.limit/(r.vol/24):null;
-      const ingsHtml=r.ings.map(g=>`<span class="dc-ic"><img src="${IMG(g.it.icon)}" onerror="this.style.visibility='hidden'" alt="">${g.q>1?`<b class="dc-dose">${g.q}</b>`:''}</span>`).join('<span class="dc-plus">+</span>');
-      return `<tr class="alchrow" data-id="${r.id}">
+    rows.map((row,i)=>{
+      const r=row.r;
+      if(row.missing)return `<tr><td class="l mut mono">${i+1}</td><td class="l dc-name">${r.p}</td><td class="l">${row.ings.map(g=>g.name).join(" + ")}</td><td colspan="6" class="mut">live price unavailable</td></tr>`;
+      const pr=row.profit>=0, liq=liqLabel(row.vol);
+      const sellT=(row.limit>0&&row.vol>0)?row.limit/(row.vol/24):null;
+      const ingsHtml=row.ings.map(g=>`<span class="dc-ic"><img src="${IMG(g.it.icon)}" onerror="this.style.visibility='hidden'" alt="">${g.q>1?`<b class="dc-dose">${g.q}</b>`:''}</span>`).join('<span class="dc-plus">+</span>');
+      return `<tr class="alchrow" data-id="${row.id}">
         <td class="l mut mono">${i+1}</td>
-        <td class="l"><div class="dc-trans">${ingsHtml}<span class="dc-arrow">→</span><span class="dc-ic"><img src="${IMG(r.icon)}" onerror="this.style.visibility='hidden'" alt=""></span><a class="dc-name" style="color:${nameColor(r.p)}">Making ${r.p}</a></div></td>
-        <td class="mono mut">${abbr(r.cost)}<span class="gp">gp</span></td>
+        <td class="l"><div class="rc-name"><img class="rc-ico" src="${IMG(row.icon)}" onerror="this.style.visibility='hidden'" alt=""><div><a class="dc-name" style="color:${nameColor(r.p)}">${r.p}</a><div class="dc-sub">${r.s} method</div></div></div></td>
+        <td class="l"><div class="dc-trans">${ingsHtml}<span class="dc-arrow">→</span><span class="dc-ic"><img src="${IMG(row.icon)}" onerror="this.style.visibility='hidden'" alt=""></span></div></td>
+        <td class="mono mut">${abbr(row.cost)}<span class="gp">gp</span></td>
         <td class="l">${liqBars()}<span class="${liq.c}" style="font-weight:600">${liq.t}</span><div class="liqsub">sell ~${fmtFill(sellT)}</div></td>
-        <td class="mono"><b class="${pr?'pos':'neg'}">${pr?'+':''}${abbr(r.profit)}</b><div class="profsub">each · sells ${abbr(r.sell)}</div></td>
-        <td class="mono"><span class="roiv ${pr?'pos':'neg'}"><span class="cr">${pr?'▲':'▼'}</span>${Math.abs(r.roi).toFixed(1)}%</span></td>
-        <td class="mono mut"><span class="tdot"></span>${ago(r.last)}</td>
+        <td class="mono"><b class="${pr?'pos':'neg'}">${pr?'+':''}${abbr(row.profit)}</b><div class="profsub">each · sells ${abbr(row.sell)}</div></td>
+        <td class="mono"><span class="roiv ${pr?'pos':'neg'}"><span class="cr">${pr?'▲':'▼'}</span>${Math.abs(row.roi).toFixed(1)}%</span></td>
+        <td class="l"><span class="rc-req"><img src="${IMG(r.s+'-icon.png')}" onerror="this.style.display='none'" alt=""> ${r.lvl}</span></td>
+        <td class="mono mut"><span class="tdot"></span>${ago(row.last)}</td>
       </tr>`;
     }).join("")+`</tbody></table>`;
   document.getElementById("recipeTableWrap").querySelectorAll(".alchrow").forEach(tr=>tr.onclick=()=>openDetail(+tr.dataset.id));
