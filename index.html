@@ -175,6 +175,9 @@
   .pinbtn svg{width:14px;height:14px}
   .pinbtn:hover{color:var(--goldDim)}
   .pinbtn.on{color:var(--gold)}
+  .notifybtn{margin-left:6px;padding:3px 10px;border:1px solid var(--line);background:transparent;color:var(--soft);border-radius:6px;cursor:pointer;font:inherit;font-size:12px;vertical-align:middle;transition:all .12s}
+  .notifybtn:hover{border-color:var(--gold);color:var(--text)}
+  .notifybtn.on{border-color:var(--green);color:var(--green)}
   .c-fav{white-space:nowrap}
   .mono{font-variant-numeric:tabular-nums}
   .buy .tri{color:var(--green)} .sell .tri{color:var(--red)}
@@ -2232,7 +2235,7 @@ function renderDumpRows(wrap,rows,emptyMsg){
 }
 async function renderDump(force){
   const note=document.getElementById("dumpNote"), wrap=document.getElementById("dumpTableWrap");
-  note.innerHTML=`<b>Dump alerts</b> · items being <b>actively sold off</b> (price below its recent baseline <i>and</i> a spike in instasells) · watched live across the whole market, 24/7 · rebound = profit if it climbs back after 2% tax.`;
+  note.innerHTML=`<b>Dump alerts</b> · items being <b>actively sold off</b> (price below its recent baseline <i>and</i> a spike in instasells) · watched live across the whole market, 24/7 · rebound = profit if it climbs back after 2% tax. ${notifyToggleHtml()}`;
   // fresh cache (<2 min) → reuse
   if(!force && DUMP_CACHE.rows && Date.now()-DUMP_CACHE.t<120000){
     renderDumpRows(wrap,DUMP_CACHE.rows,"No active sell-offs right now. The whole market looks calm. The watcher is live and will catch the next one.");
@@ -2291,7 +2294,7 @@ function renderPumpRows(wrap,rows,emptyMsg){
 }
 async function renderPump(force){
   const note=document.getElementById("pumpNote"), wrap=document.getElementById("pumpTableWrap");
-  note.innerHTML=`<b>Pump alerts</b> · items being <b>actively bought up</b> (price above its recent baseline <i>and</i> a spike in instabuys) · watched live across the whole market, 24/7 · ride the climb or sell into the demand.`;
+  note.innerHTML=`<b>Pump alerts</b> · items being <b>actively bought up</b> (price above its recent baseline <i>and</i> a spike in instabuys) · watched live across the whole market, 24/7 · ride the climb or sell into the demand. ${notifyToggleHtml()}`;
   if(!force && PUMP_CACHE.rows && Date.now()-PUMP_CACHE.t<120000){
     renderPumpRows(wrap,PUMP_CACHE.rows,"No active buy-ups right now. Nothing is being pumped. The watcher is live and will catch the next one.");
     return;
@@ -2311,6 +2314,40 @@ async function renderPump(force){
   }catch(e){
     wrap.innerHTML=`<div class="empty">The pump watcher is unreachable right now. It runs server-side, try again in a moment.</div>`;
   }
+}
+
+/* ---------- Desktop alerts on big moves (zero setup: just the browser) ---------- */
+let NOTIFY=localStorage.getItem("rs3flip_notify")==="1";
+let NOTIFIED=new Set(JSON.parse(localStorage.getItem("rs3flip_notified")||"[]"));
+function notifyToggleHtml(){
+  const on=NOTIFY&&("Notification" in window)&&Notification.permission==="granted";
+  return `<button class="notifybtn ${on?'on':''}" onclick="toggleNotify()">${on?'● Desktop alerts on':'Notify me of big moves'}</button>`;
+}
+async function toggleNotify(){
+  if(!("Notification" in window)){alert("This browser can't show desktop notifications.");return;}
+  if(!NOTIFY||Notification.permission!=="granted"){
+    const perm=await Notification.requestPermission();
+    NOTIFY=(perm==="granted");
+  }else{NOTIFY=false;}
+  localStorage.setItem("rs3flip_notify",NOTIFY?"1":"0");
+  if(curView==="dump")renderDump(true); else if(curView==="pump")renderPump(true);
+}
+async function checkMoveNotify(){
+  if(!NOTIFY||!("Notification" in window)||Notification.permission!=="granted")return;
+  try{
+    const byId={}; items.forEach(it=>byId[it.id]=it);
+    const [rd,rp]=await Promise.all([fetch(WORKER_BASE+"/dumps"),fetch(WORKER_BASE+"/pumps")]);
+    const dd=await rd.json(), dp=await rp.json();
+    const fire=(arr,kind)=>{(arr||[]).forEach(x=>{
+      if(Math.abs(x.dropPct)<6)return;
+      const key=(kind==="dump"?"d":"p")+x.id; if(NOTIFIED.has(key))return;
+      NOTIFIED.add(key); const it=byId[x.id]; const nm=it?it.name:("Item "+x.id);
+      try{new Notification((kind==="dump"?"▼ ":"▲ ")+nm,{body:(kind==="dump"?"Being sold off ":"Being bought up ")+x.dropPct.toFixed(1)+"% on "+x.spike+"× "+(kind==="dump"?"sells":"buys"),icon:it?IMG(it.icon):undefined});}catch(e){}
+    });};
+    fire(dd.dumps,"dump"); fire(dp.pumps,"pump");
+    const arr=[...NOTIFIED]; while(arr.length>200)arr.shift(); NOTIFIED=new Set(arr);
+    localStorage.setItem("rs3flip_notified",JSON.stringify([...NOTIFIED]));
+  }catch(e){}
 }
 
 /* ---------- Slayer monsters (ALL, data fetched live from the RuneScape Wiki, drops priced live) ---------- */
@@ -2992,7 +3029,7 @@ try{ if(!localStorage.getItem("rs3flip_seenguide")){const t=document.getElementB
 renderNav("finder");
 
 let tickerTick=0;
-setInterval(async()=>{try{await loadLatest();build();if(++tickerTick%20===0)buildTicker();if(tickerTick%10===0)saveCache();if(tickerTick%30===0)loadServerChanges();setStatus();}catch(e){}finally{resetRing();}},6000);
+setInterval(async()=>{try{await loadLatest();build();if(++tickerTick%20===0)buildTicker();if(tickerTick%10===0)saveCache();if(tickerTick%30===0)loadServerChanges();if(tickerTick%10===0)checkMoveNotify();setStatus();}catch(e){}finally{resetRing();}},6000);
 init();
 </script>
 </body>
