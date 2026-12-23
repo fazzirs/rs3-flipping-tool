@@ -1,17 +1,21 @@
-// RS3 dump watcher
-// Polls the RuneScape Wiki real-time prices every couple of minutes, keeps a
-// rolling price window for the liquid items, confirms genuine sell-offs with a
-// short timeseries check (price below its recent baseline AND a spike in
-// instasells), and serves the result at /dumps for the flipping site to read.
+// RS3 market watcher
+// Polls the RuneScape Wiki real-time prices every couple of minutes and serves
+// three things the browser can't compute on its own:
+//   /dumps   - items being actively sold off (price below baseline + instasell spike)
+//   /pumps   - items being actively bought up (price above baseline + instabuy spike)
+//   /changes - a real, server-tracked 24h price change for the whole catalog
+// Data lives in KV so it survives restarts and is shared by every visitor.
 
 const WIKI = "https://prices.runescape.wiki/api/v2/rs";
-const UA = { "User-Agent": "rs3-flipping-tool dump-watcher (github.com/fazzirs)", "Accept": "application/json" };
+const UA = { "User-Agent": "rs3-flipping-tool market-watcher (github.com/fazzirs)", "Accept": "application/json" };
 
-const WINDOW    = 15;    // snapshots kept per item (~30 min at a 2-min poll)
-const MIN_VOL   = 8000;  // only watch items trading at least this much per day
-const DROP      = -4;    // price must sit >=4% below its recent baseline
-const SPIKE     = 1.8;   // instasells must run >=1.8x their normal rate
-const SHORTLIST = 25;    // confirm this many biggest droppers via timeseries
+const WINDOW    = 15;             // short price snapshots kept per item (~30 min)
+const MIN_VOL   = 8000;           // only watch items trading at least this much/day
+const MOVE      = 4;              // price must move >=4% vs its recent baseline
+const SPIKE     = 1.8;            // volume on the active side must run >=1.8x normal
+const SHORTLIST = 25;             // confirm this many biggest movers via timeseries
+const SNAP_EVERY = 58 * 60 * 1000; // take a whole-catalog snapshot about hourly
+const SNAP_KEEP  = 26;            // keep ~25h of hourly snapshots for the 24h change
 
 async function jget(url) {
   const r = await fetch(url, { headers: UA });
@@ -20,15 +24,28 @@ async function jget(url) {
 }
 const median = a => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 
+// how much heavier is the active side of the book now vs normal, from 24h timeseries
+async function spikeOf(id, field) {
+  const ts = await jget(WIKI + "/timeseries?id=" + id + "&lookback=24h");
+  const pts = (ts.data || []).filter(x => x[field] != null);
+  if (pts.length < 8) return 0;
+  const nRec = Math.max(2, Math.round(pts.length * 0.12));
+  const rec = pts.slice(-nRec), bas = pts.slice(0, pts.length - nRec);
+  const baseV = median(bas.map(x => x[field])) || 1;
+  const recV = median(rec.map(x => x[field]));
+  return recV / baseV;
+}
+
 async function poll(env) {
   const [latest, volumes] = await Promise.all([jget(WIKI + "/latest"), jget(WIKI + "/volumes")]);
   const L = latest.data || {}, V = volumes.data || {};
 
-  let state = {};
+  let state = {}, snaps = [];
   try { state = JSON.parse(await env.DUMPS.get("state")) || {}; } catch (e) {}
-  const hist = state.hist || {};   // id -> [recent instasell prices]
+  try { snaps = JSON.parse(await env.DUMPS.get("snaps")) || []; } catch (e) {}
+  const hist = state.hist || {};
 
-  // roll the price window forward for every liquid item
+  // roll the short price window forward for every liquid item
   for (const id in L) {
     const p = L[id]; if (p.low == null) continue;
     if ((V[id] || 0) < MIN_VOL) continue;
@@ -39,60 +56,71 @@ async function poll(env) {
   }
   for (const id in hist) { if ((V[id] || 0) < MIN_VOL) delete hist[id]; }
 
-  // stage 1: cheap price-drop scan from our own rolling history
-  const drops = [];
+  // stage 1: cheap mover scan from our own rolling history
+  const fallers = [], risers = [];
   for (const id in hist) {
     const arr = hist[id];
-    if (arr.length < 6) continue;                       // let some history build first
+    if (arr.length < 6) continue;
     const nRec = Math.max(2, Math.round(arr.length * 0.25));
     const recent = arr.slice(-nRec), base = arr.slice(0, arr.length - nRec);
     const basePrice = median(base), recPrice = median(recent);
     if (!basePrice) continue;
-    const dropPct = (recPrice - basePrice) / basePrice * 100;
-    if (dropPct <= DROP) drops.push({ id: +id, dropPct, basePrice: Math.round(basePrice), recPrice: Math.round(recPrice), cur: L[id].low, vol: V[id] || 0 });
+    const pct = (recPrice - basePrice) / basePrice * 100;
+    const row = { id: +id, movePct: +pct.toFixed(2), basePrice: Math.round(basePrice), recPrice: Math.round(recPrice), cur: L[id].low, vol: V[id] || 0 };
+    if (pct <= -MOVE) fallers.push(row);
+    else if (pct >= MOVE) risers.push(row);
   }
-  drops.sort((a, b) => a.dropPct - b.dropPct);
-  const short = drops.slice(0, SHORTLIST);
+  fallers.sort((a, b) => a.movePct - b.movePct);
+  risers.sort((a, b) => b.movePct - a.movePct);
 
-  // stage 2: confirm the instasell spike from each candidate's 24h timeseries
-  const confirmed = [];
-  await Promise.all(short.map(async d => {
-    try {
-      const ts = await jget(WIKI + "/timeseries?id=" + d.id + "&lookback=24h");
-      const pts = (ts.data || []).filter(x => x.lowPriceVolume != null);
-      if (pts.length < 8) return;
-      const nRec = Math.max(2, Math.round(pts.length * 0.12));
-      const rec = pts.slice(-nRec), bas = pts.slice(0, pts.length - nRec);
-      const baseSell = median(bas.map(x => x.lowPriceVolume)) || 1;
-      const recSell = median(rec.map(x => x.lowPriceVolume));
-      const spike = recSell / baseSell;
-      if (spike >= SPIKE) confirmed.push({ ...d, spike: +spike.toFixed(2), score: Math.abs(d.dropPct) * Math.min(spike, 6) });
-    } catch (e) {}
-  }));
-  confirmed.sort((a, b) => b.score - a.score);
+  // stage 2: confirm the volume spike on the active side of the book
+  async function confirm(list, field) {
+    const out = [];
+    await Promise.all(list.slice(0, SHORTLIST).map(async d => {
+      try {
+        const spike = await spikeOf(d.id, field);
+        if (spike >= SPIKE) out.push({ ...d, dropPct: d.movePct, spike: +spike.toFixed(2), score: Math.abs(d.movePct) * Math.min(spike, 6) });
+      } catch (e) {}
+    }));
+    out.sort((a, b) => b.score - a.score);
+    return out;
+  }
+  const [dumps, pumps] = await Promise.all([confirm(fallers, "lowPriceVolume"), confirm(risers, "highPriceVolume")]);
 
-  state.hist = hist;
-  state.dumps = confirmed;
-  state.updated = Date.now();
+  // whole-catalog real 24h change via hourly snapshots
+  const now = Date.now();
+  let snapsDirty = false;
+  if (!snaps.length || now - snaps[snaps.length - 1].t > SNAP_EVERY) {
+    const p = {}; for (const id in L) { if (L[id].low != null) p[id] = L[id].low; }
+    snaps.push({ t: now, p }); while (snaps.length > SNAP_KEEP) snaps.shift();
+    snapsDirty = true;
+  }
+  const target = now - 24 * 3600 * 1000;
+  let ref = null, best = Infinity;
+  for (const s of snaps) { const diff = Math.abs(s.t - target); if (diff < best) { best = diff; ref = s; } }
+  const changes = {};
+  if (ref) {
+    for (const id in L) { const c = L[id].low, o = ref.p[id]; if (c != null && o) changes[id] = +(((c - o) / o) * 100).toFixed(2); }
+    state.changeAgeH = +((now - ref.t) / 3600000).toFixed(1);
+  }
+
+  state.hist = hist; state.dumps = dumps; state.pumps = pumps; state.changes = changes; state.updated = now;
   await env.DUMPS.put("state", JSON.stringify(state));
-  return confirmed;
+  if (snapsDirty) await env.DUMPS.put("snaps", JSON.stringify(snaps));
+  return { dumps: dumps.length, pumps: pumps.length, changes: Object.keys(changes).length };
 }
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json", "Cache-Control": "public, max-age=30" };
+async function readState(env) { try { return JSON.parse(await env.DUMPS.get("state")) || {}; } catch (e) { return {}; } }
 
 export default {
   async scheduled(event, env, ctx) { ctx.waitUntil(poll(env)); },
   async fetch(req, env) {
     const url = new URL(req.url);
-    if (url.pathname === "/dumps") {
-      let state = {};
-      try { state = JSON.parse(await env.DUMPS.get("state")) || {}; } catch (e) {}
-      return new Response(JSON.stringify({ updated: state.updated || 0, dumps: state.dumps || [] }), { headers: CORS });
-    }
-    if (url.pathname === "/scan") {                      // manual trigger, handy for the first run / testing
-      const d = await poll(env);
-      return new Response(JSON.stringify({ ran: true, count: d.length, dumps: d }), { headers: CORS });
-    }
-    return new Response("rs3 dump watcher — GET /dumps", { headers: { ...CORS, "Content-Type": "text/plain" } });
+    if (url.pathname === "/dumps") { const s = await readState(env); return new Response(JSON.stringify({ updated: s.updated || 0, dumps: s.dumps || [] }), { headers: CORS }); }
+    if (url.pathname === "/pumps") { const s = await readState(env); return new Response(JSON.stringify({ updated: s.updated || 0, pumps: s.pumps || [] }), { headers: CORS }); }
+    if (url.pathname === "/changes") { const s = await readState(env); return new Response(JSON.stringify({ updated: s.updated || 0, ageH: s.changeAgeH || 0, changes: s.changes || {} }), { headers: CORS }); }
+    if (url.pathname === "/scan") { const d = await poll(env); return new Response(JSON.stringify({ ran: true, ...d }), { headers: CORS }); }
+    return new Response("rs3 market watcher — GET /dumps /pumps /changes", { headers: { ...CORS, "Content-Type": "text/plain" } });
   }
 };

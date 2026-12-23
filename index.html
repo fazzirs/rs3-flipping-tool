@@ -830,6 +830,11 @@
   <div class="wrap" id="dumpTableWrap"></div>
 </div>
 
+<div id="viewPump" hidden>
+  <div class="count" id="pumpNote"></div>
+  <div class="wrap" id="pumpTableWrap"></div>
+</div>
+
 <div id="viewSlayer" hidden>
   <div class="trainctl">
     <input class="fsearch" type="search" id="slayerQ" placeholder="Search monster…">
@@ -992,8 +997,9 @@ function build(){
     const roi=low>0?profit/low*100:0;
     const limit=m.limit||0;
     const volume=VOLUMES[id]!=null?VOLUMES[id]:0;
+    const srvC=SRV_CHANGES[+id];
     const prev=SNAP_PREV[id];
-    const change24h=(prev!=null&&prev>0)?((low-prev)/prev*100):null;
+    const change24h=(srvC!=null)?srvC:((prev!=null&&prev>0)?((low-prev)/prev*100):null);
     items.push({
       id:+id,name:m.name,icon:m.icon||m.name+".png",members:!!m.members,
       high,low,gross,tax,profit,roi,volume,
@@ -1012,6 +1018,19 @@ function build(){
 
 /* ---- daily snapshots (real 24h change) + offline cache ---- */
 let SNAP_PREV={};
+// real, server-tracked 24h change for the whole catalog (from the market watcher)
+const WORKER_BASE="https://rs3-dump-watcher.marcosfazzi.workers.dev";
+let SRV_CHANGES={}, SRV_CHANGE_AGE=0;
+async function loadServerChanges(){
+  try{
+    const ctrl=new AbortController(); const to=setTimeout(()=>ctrl.abort(),6000);
+    const r=await fetch(WORKER_BASE+"/changes",{signal:ctrl.signal}); clearTimeout(to);
+    const d=await r.json();
+    const c=d.changes||{}, out={};
+    for(const id in c)out[+id]=c[id];
+    SRV_CHANGES=out; SRV_CHANGE_AGE=d.ageH||0;
+  }catch(e){ /* keep local snapshot fallback */ }
+}
 function todayStr(){const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
 function loadSnapshots(){
   let s={};try{s=JSON.parse(localStorage.getItem("rs3flip_snaps")||"{}");}catch(e){}
@@ -1391,12 +1410,12 @@ const GIC={
 };
 const NAV=[
   {g:"GE Tracker",col:"#36d576",ic:GIC.tracker,tabs:[["finder","Flip Finder"],["portfolio","Portfolio"],["trades","My Trades"],["alerts","Alerts"]]},
-  {g:"Money Making",col:"#e0a63a",ic:GIC.coins,tabs:[["alch","High Alch"],["decant","Decanting"],["recipes","Recipes"],["dump","Dump Alerts"]]},
+  {g:"Money Making",col:"#e0a63a",ic:GIC.coins,tabs:[["alch","High Alch"],["decant","Decanting"],["recipes","Recipes"],["dump","Dump Alerts"],["pump","Pump Alerts"]]},
   {g:"Market",col:"#6fa8d6",ic:GIC.pulse,tabs:[["market","Overview"]]},
   {g:"Top Items",col:"#b388e0",ic:GIC.trophy,tabs:[["top:Risers","Risers"],["top:Fallers","Fallers"],["top:Most Traded","Most Traded"],["top:Most Expensive","Most Expensive"]]}
 ];
-const VIEWS={finder:"viewFinder",portfolio:"viewPortfolio",trades:"viewTrades",alerts:"viewAlerts",train:"viewTraining",market:"viewMarket",alch:"viewAlch",decant:"viewDecant",recipes:"viewRecipes",dump:"viewDump",slayer:"viewSlayer",item:"viewItem"};
-const VIEW_RENDER={portfolio:renderPortfolio,trades:renderTrades,alerts:renderAlerts,train:renderTraining,market:renderMarket,alch:renderAlch,decant:renderDecant,recipes:renderRecipes,dump:renderDump,slayer:renderSlayer};
+const VIEWS={finder:"viewFinder",portfolio:"viewPortfolio",trades:"viewTrades",alerts:"viewAlerts",train:"viewTraining",market:"viewMarket",alch:"viewAlch",decant:"viewDecant",recipes:"viewRecipes",dump:"viewDump",pump:"viewPump",slayer:"viewSlayer",item:"viewItem"};
+const VIEW_RENDER={portfolio:renderPortfolio,trades:renderTrades,alerts:renderAlerts,train:renderTraining,market:renderMarket,alch:renderAlch,decant:renderDecant,recipes:renderRecipes,dump:renderDump,pump:renderPump,slayer:renderSlayer};
 let curGroup=0;
 function groupOf(v){for(let i=0;i<NAV.length;i++)if(NAV[i].tabs.some(t=>t[0]===v))return i;return curGroup;}
 const TAB_IC={
@@ -1407,6 +1426,7 @@ const TAB_IC={
   decant:'<svg class="nic" viewBox="0 0 16 16"><path d="M6 2h4M7 2v3L4 11a1.5 1.5 0 001.3 2.2h5.4A1.5 1.5 0 0012 11L9 5V2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
   recipes:'<svg class="nic" viewBox="0 0 16 16"><path d="M3 3h5a2 2 0 012 2v9a2 2 0 00-2-2H3zM13 3H8a2 2 0 00-2 2v9a2 2 0 012-2h5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
   dump:'<svg class="nic" viewBox="0 0 16 16"><path d="M1 5l4 4 3-3 6 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 9v3h-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  pump:'<svg class="nic" viewBox="0 0 16 16"><path d="M1 11l4-4 3 3 6-6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 7V4h-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   portfolio:'<svg class="nic" viewBox="0 0 16 16"><rect x="2" y="5" width="12" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6 5V3.5A1.5 1.5 0 017.5 2h1A1.5 1.5 0 0110 3.5V5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>',
   train:'<svg class="nic" viewBox="0 0 16 16"><path d="M1 8h3l2-5 3 10 2-5h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   market:'<svg class="nic" viewBox="0 0 16 16"><path d="M2 14V7M6 14V3M10 14V9M14 14V5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
@@ -2178,7 +2198,7 @@ function dumpTable(rows){
 // always-on dump watcher (Cloudflare worker; polls every 2 min across the whole
 // catalog). the site reads its pre-computed list; if it's unreachable we fall
 // back to scanning a shortlist in the browser.
-const DUMP_WORKER="https://rs3-dump-watcher.marcosfazzi.workers.dev/dumps";
+const DUMP_WORKER=WORKER_BASE+"/dumps";
 function renderDumpRows(wrap,rows,emptyMsg){
   wrap.innerHTML=rows.length?dumpTable(rows):`<div class="empty">${emptyMsg}</div>`;
   wrap.querySelectorAll(".alchrow").forEach(tr=>tr.onclick=()=>openDetail(+tr.dataset.id));
@@ -2213,6 +2233,57 @@ async function renderDump(force){
   const rows=await scanDumps(cands);
   DUMP_CACHE={t:Date.now(),rows};
   renderDumpRows(wrap,rows,"No active sell-offs right now. Prices and volume look normal across the liquid items.");
+}
+
+/* ---------- Pump alerts (items being actively bought up) ---------- */
+let PUMP_CACHE={t:0,rows:null};
+function pumpTable(rows){
+  return `<table class="traintbl rtbl"><thead><tr>
+      <th class="l">#</th><th class="l">Item</th><th class="l">Now</th><th>Rise</th><th>Buy pressure</th><th>Margin now</th><th>ROI</th><th class="l">Liquidity</th><th>Traded</th>
+    </tr></thead><tbody>`+
+    rows.map((d,i)=>{
+      const it=d.it, cur=it.high||d.recPrice, from=d.basePrice;
+      const prof=it.profit||0, roi=it.roi||0;
+      const liq=liqLabel(it.volume), buyT=(it.limit>0&&it.volume>0)?it.limit/(it.volume/24):null;
+      return `<tr class="alchrow" data-id="${it.id}">
+        <td class="l mut mono">${i+1}</td>
+        <td class="l"><div class="rc-name"><img class="rc-ico" src="${IMG(it.icon)}" onerror="this.style.visibility='hidden'" alt=""><div><a class="dc-name" style="color:${nameColor(it.name)}">${it.name}</a><div class="dc-sub pos">▴ Buy-up</div></div></div></td>
+        <td class="l mono"><span class="pos">▲</span> ${gp(cur)}<span class="gp">gp</span><div class="liqsub">was ${gp(from)}</div></td>
+        <td class="mono pos"><b>▲${Math.abs(d.dropPct).toFixed(1)}%</b></td>
+        <td class="mono"><b class="pos">${d.spike.toFixed(1)}×</b><div class="profsub">buys vs normal</div></td>
+        <td class="mono ${prof>=0?'pos':'neg'}"><b>${prof>=0?'+':''}${gp(prof)}</b><div class="profsub">per item</div></td>
+        <td class="mono ${roi>=0?'pos':'neg'}">${roi>=0?'+':''}${roi.toFixed(1)}%</td>
+        <td class="l">${liqBars()}<span class="${liq.c}" style="font-weight:600">${liq.t}</span><div class="liqsub">buy ~${fmtFill(buyT)}</div></td>
+        <td class="mono mut"><span class="tdot"></span>${ago(it.last)}</td>
+      </tr>`;
+    }).join("")+`</tbody></table>`;
+}
+function renderPumpRows(wrap,rows,emptyMsg){
+  wrap.innerHTML=rows.length?pumpTable(rows):`<div class="empty">${emptyMsg}</div>`;
+  wrap.querySelectorAll(".alchrow").forEach(tr=>tr.onclick=()=>openDetail(+tr.dataset.id));
+}
+async function renderPump(force){
+  const note=document.getElementById("pumpNote"), wrap=document.getElementById("pumpTableWrap");
+  note.innerHTML=`<b>Pump alerts</b> · items being <b>actively bought up</b> (price above its recent baseline <i>and</i> a spike in instabuys) · watched live across the whole market, 24/7 · ride the climb or sell into the demand.`;
+  if(!force && PUMP_CACHE.rows && Date.now()-PUMP_CACHE.t<120000){
+    renderPumpRows(wrap,PUMP_CACHE.rows,"No active buy-ups right now. Nothing is being pumped. The watcher is live and will catch the next one.");
+    return;
+  }
+  wrap.innerHTML=`<div class="empty">Checking the live pump watcher…</div>`;
+  try{
+    const ctrl=new AbortController(); const to=setTimeout(()=>ctrl.abort(),6000);
+    const r=await fetch(WORKER_BASE+"/pumps",{signal:ctrl.signal}); clearTimeout(to);
+    const d=await r.json();
+    const byId={}; items.forEach(it=>byId[it.id]=it);
+    const rows=(d.pumps||[]).map(x=>{const it=byId[x.id]; if(!it)return null;
+      return {it,dropPct:x.dropPct,spike:x.spike,basePrice:x.basePrice,recPrice:x.recPrice};}).filter(Boolean);
+    PUMP_CACHE={t:Date.now(),rows};
+    const age=d.updated?Math.round((Date.now()-d.updated)/60000):null;
+    if(age!=null)note.insertAdjacentHTML("beforeend",` <span class="mut">(watcher updated ${age<1?"just now":age+" min ago"})</span>`);
+    renderPumpRows(wrap,rows,"No active buy-ups right now. Nothing is being pumped. The watcher is live and will catch the next one.");
+  }catch(e){
+    wrap.innerHTML=`<div class="empty">The pump watcher is unreachable right now. It runs server-side, try again in a moment.</div>`;
+  }
 }
 
 /* ---------- Slayer monsters (ALL, data fetched live from the RuneScape Wiki, drops priced live) ---------- */
@@ -2723,6 +2794,7 @@ async function init(){
     const snaps=loadSnapshots();
     build(); buildTicker(); fillItemNames(); setStatus(); resetRing();
     saveSnapshotToday(snaps); saveCache();
+    loadServerChanges().then(()=>{ if(Object.keys(SRV_CHANGES).length)build(); }); // real 24h change once the watcher answers
   }
   catch(e){
     if(!cachedTs){
@@ -2893,7 +2965,7 @@ try{ if(!localStorage.getItem("rs3flip_seenguide")){const t=document.getElementB
 renderNav("finder");
 
 let tickerTick=0;
-setInterval(async()=>{try{await loadLatest();build();if(++tickerTick%20===0)buildTicker();if(tickerTick%10===0)saveCache();setStatus();}catch(e){}finally{resetRing();}},6000);
+setInterval(async()=>{try{await loadLatest();build();if(++tickerTick%20===0)buildTicker();if(tickerTick%10===0)saveCache();if(tickerTick%30===0)loadServerChanges();setStatus();}catch(e){}finally{resetRing();}},6000);
 init();
 </script>
 </body>
