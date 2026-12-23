@@ -1436,7 +1436,7 @@ function renderTrades(){
     const open=t.status!=="sold";
     const listing=((t.status==="selling"||t.status==="partial")&&c.remaining>0&&t.sellPrice)?`<div class="listline">listing <b>${gp(c.remaining)}</b> @ <b class="t-part">${gp(t.sellPrice)}</b> gp</div>`:'';
     let row=`<tr>
-      <td class="l tname"><img class="t-ic" src="${IMG((live&&live.icon)||t.icon||t.item+'.png')}" onerror="this.style.visibility='hidden'" alt=""><span class="tn-name" style="color:${nameColor(t.item)}">${t.item}</span></td>
+      <td class="l"><div class="tname"><img class="t-ic" src="${IMG((live&&live.icon)||t.icon||t.item+'.png')}" onerror="this.style.visibility='hidden'" alt=""><span class="tn-name" style="color:${nameColor(t.item)}">${t.item}</span></div></td>
       <td class="mono">${gp(t.qty)}</td>
       <td class="mono ${!open?'mut':(c.soldQty>0?'t-part':'')}">${open?gp(c.remaining):'—'}</td>
       <td class="mono price">${gp(t.buy)}</td>
