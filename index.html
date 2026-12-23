@@ -626,7 +626,7 @@
   <div class="wrap">
     <table id="tradeTable">
       <thead><tr>
-        <th class="l">Item</th><th>Qty</th><th>Buy each</th><th>Invested</th><th class="l">Status</th><th>Sold</th><th>Profit</th><th class="l">Actions</th>
+        <th class="l">Item</th><th>Qty</th><th>Remaining</th><th>Buy each</th><th>Invested</th><th class="l">Status</th><th>Sold</th><th>Profit</th><th class="l">Actions</th>
       </tr></thead>
       <tbody id="tradeRows"></tbody>
     </table>
@@ -1423,9 +1423,10 @@ function renderTrades(){
     const listing=((t.status==="selling"||t.status==="partial")&&c.remaining>0&&t.sellPrice)?`<div class="listline">listing <b>${gp(c.remaining)}</b> @ <b class="t-part">${gp(t.sellPrice)}</b> gp</div>`:'';
     let row=`<tr>
       <td class="l tname"><img class="t-ic" src="${IMG((live&&live.icon)||t.icon||t.item+'.png')}" onerror="this.style.visibility='hidden'" alt=""><span class="tn-name" style="color:${nameColor(t.item)}">${t.item}</span></td>
-      <td class="mono">${gp(open?c.remaining:t.qty)}${(open&&c.soldQty>0)?`<div class="qcap">of ${gp(t.qty)}</div>`:''}</td>
+      <td class="mono">${gp(t.qty)}</td>
+      <td class="mono ${!open?'mut':(c.soldQty>0?'t-part':'')}">${open?gp(c.remaining):'—'}</td>
       <td class="mono price">${gp(t.buy)}</td>
-      <td class="mono" style="color:var(--gold)">${abbr(t.buy*(open?c.remaining:t.qty))}</td>
+      <td class="mono" style="color:var(--gold)">${abbr(c.invested)}</td>
       <td class="l"><span class="stbadge ${statusCls}">${STATUS_LABEL[t.status]}</span>${listing}</td>
       <td class="mono ${soldCls}">${soldStr}</td>
       <td class="mono">${profitStr}</td>
@@ -1436,7 +1437,7 @@ function renderTrades(){
         const taxEach=sellTax(s.price), prof=(s.price-taxEach)*s.qty - t.buy*s.qty;
         return `<div class="histline"><span>Sold <b>${gp(s.qty)}</b> @ ${gp(s.price)} gp <span class="mut">(−${abbr(taxEach*s.qty)} tax)</span></span><span class="histp ${prof>=0?'pos':'neg'}">${prof>=0?'+':''}${abbr(prof)}<button class="histdel" data-act="editsell" data-id="${t.id}" data-si="${si}" title="Edit this sale">✎</button><button class="histdel" data-act="delsell" data-id="${t.id}" data-si="${si}" title="Remove this sale">✕</button></span></div>`;
       }).join("");
-      row+=`<tr class="histrow"><td colspan="8"><div class="histbox"><div class="histh">Sales history</div>${hist}</div></td></tr>`;
+      row+=`<tr class="histrow"><td colspan="9"><div class="histbox"><div class="histh">Sales history</div>${hist}</div></td></tr>`;
     }
     return row;
   }).join("");
