@@ -262,6 +262,7 @@
   .tname{display:flex;align-items:center;gap:9px}
   .tn-name{font-weight:600}
   .t-part{color:#c9a0e0}
+  .listline{font-size:11px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
   .t-ic{width:24px;height:24px;object-fit:contain;flex:none}
   .stbadge{display:inline-block;font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;border:1px solid transparent}
   .st-buying{color:#d8a24a;background:rgba(216,162,74,.12);border-color:rgba(216,162,74,.3)}
@@ -1392,34 +1393,23 @@ function renderTrades(){
     const profitStr=c.soldQty>0?`<b class="${c.realized>=0?'pos':'neg'}">${c.realized>=0?'+':''}${abbr(c.realized)}</b> <span class="mut">(${c.roi>=0?'+':''}${c.roi.toFixed(1)}%)</span>`:'<span class="mut">—</span>';
     let actions="";
     if(t.status==="buying")actions=`<button class="btn2 tbtn" data-act="bought" data-id="${t.id}">✓ Mark bought</button>`;
-    else if(t.status==="bought"){
-      actions=`<button class="btn2 tbtn" data-act="startsell" data-id="${t.id}">Sell</button>`;
-    }
+    else if(t.status==="bought")actions=`<button class="btn2 tbtn" data-act="sell" data-id="${t.id}">Sell</button>`;
     else if(t.status==="selling"||t.status==="partial"){
-      actions=`<button class="btn2 tbtn" data-act="sellform" data-id="${t.id}">＋ Record sale</button>`+(c.soldQty>0?`<button class="btn tbtn" data-act="sold" data-id="${t.id}">✓ Mark sold</button>`:"");
+      actions=`<button class="btn tbtn" data-act="fill" data-id="${t.id}">＋ Record fill</button><button class="btn2 tbtn" data-act="reprice" data-id="${t.id}">Reprice</button>`+(c.soldQty>0||c.remaining===0?`<button class="btn2 tbtn" data-act="sold" data-id="${t.id}">✓ Mark sold</button>`:"");
     }
     actions+=`<button class="del" data-act="del" data-id="${t.id}" title="Delete">✕</button>`;
     const soldCls=(c.soldQty>=t.qty&&t.qty>0)?'pos':(c.soldQty>0?'t-part':'mut');
+    const listing=((t.status==="selling"||t.status==="partial")&&c.remaining>0&&t.sellPrice)?`<div class="listline">listing <b>${gp(c.remaining)}</b> @ <b class="t-part">${gp(t.sellPrice)}</b> gp</div>`:'';
     let row=`<tr>
       <td class="l tname"><img class="t-ic" src="${IMG((live&&live.icon)||t.icon||t.item+'.png')}" onerror="this.style.visibility='hidden'" alt=""><span class="tn-name" style="color:${nameColor(t.item)}">${t.item}</span></td>
       <td class="mono">${gp(t.qty)}</td>
       <td class="mono price">${gp(t.buy)}</td>
       <td class="mono" style="color:var(--gold)">${abbr(c.invested)}</td>
-      <td class="l"><span class="stbadge ${statusCls}">${STATUS_LABEL[t.status]}</span></td>
+      <td class="l"><span class="stbadge ${statusCls}">${STATUS_LABEL[t.status]}</span>${listing}</td>
       <td class="mono ${soldCls}">${soldStr}</td>
       <td class="mono">${profitStr}</td>
       <td class="l"><div class="tacts">${actions}</div></td>
     </tr>`;
-    if(tradeSellOpen.has(String(t.id))&&(t.status==="selling"||t.status==="partial")){
-      const sellsList=(t.sells||[]).map(s=>`${gp(s.qty)} @ ${gp(s.price)}`).join(" · ");
-      row+=`<tr class="sellrow"><td colspan="8"><div class="sellbox">
-        <span class="mut">Record a sale for ${t.item} — ${gp(c.remaining)} left${sellsList?` · sold so far: ${sellsList}`:''}. Record each batch sold at its price.</span>
-        <label>Items sold<input type="number" min="1" class="sellQ" data-id="${t.id}" value="${c.remaining}"></label>
-        <label>Sold price each<input type="number" min="0" class="sellP" data-id="${t.id}" placeholder="sold for" value="${live?live.high:''}"></label>
-        <button class="btn tbtn" data-act="addsell" data-id="${t.id}">Record sale</button>
-        <button class="btn2 tbtn" data-act="closesell" data-id="${t.id}">Done</button>
-      </div></td></tr>`;
-    }
     if((t.sells||[]).length){
       const hist=t.sells.map((s,si)=>{
         const taxEach=sellTax(s.price), prof=(s.price-taxEach)*s.qty - t.buy*s.qty;
@@ -1446,20 +1436,33 @@ document.getElementById("tradeRows").addEventListener("click",e=>{
   const b=e.target.closest("[data-act]"); if(!b)return;
   const id=b.dataset.id, t=findTrade(id); if(!t)return;
   const act=b.dataset.act;
+  const live=items.find(x=>x.name.toLowerCase()===t.item.toLowerCase());
   if(act==="del"){const ix=TRADES.findIndex(x=>String(x.id)===String(id));if(ix>=0)TRADES.splice(ix,1);}
   else if(act==="bought"){t.status="bought";}
-  else if(act==="startsell"){t.status="selling";tradeSellOpen.add(id);}
-  else if(act==="sellform"){if(tradeSellOpen.has(id))tradeSellOpen.delete(id);else tradeSellOpen.add(id);}
-  else if(act==="closesell"){tradeSellOpen.delete(id);}
-  else if(act==="sold"){t.status="sold";tradeSellOpen.delete(id);}
-  else if(act==="delsell"){const si=+b.dataset.si;t.sells.splice(si,1);if(t.status==="sold")t.status="partial";if(!t.sells.length&&t.status==="partial")t.status="selling";}
-  else if(act==="addsell"){
-    const price=+document.querySelector('.sellP[data-id="'+id+'"]').value||0;
-    const qty=+document.querySelector('.sellQ[data-id="'+id+'"]').value||0;
+  else if(act==="sell"){ // list the remaining at a price
     const c=tradeCalc(t);
-    if(price>0&&qty>0&&c.remaining>0){ t.sells.push({qty:Math.min(qty,c.remaining),price}); if(t.status!=="sold")t.status="partial"; }
-    // stays Partially sold and the panel stays open — user clicks "Mark sold" when fully gone
+    let p=prompt(`List ${gp(c.remaining)} ${t.item} for sale at what price each?`, live?live.high:(t.sellPrice||""));
+    p=+p; if(!p||p<=0)return; t.sellPrice=p; t.status="selling";
   }
+  else if(act==="reprice"){
+    const c=tradeCalc(t);
+    let p=prompt(`New sell price for the remaining ${gp(c.remaining)} ${t.item}?`, t.sellPrice||(live?live.high:""));
+    p=+p; if(!p||p<=0)return; t.sellPrice=p;
+  }
+  else if(act==="fill"){ // some of the listed order filled at the listed price
+    const c=tradeCalc(t); const price=t.sellPrice||(live?live.high:0);
+    let q=prompt(`How many of the ${gp(c.remaining)} sold at ${gp(price)} gp each?`, c.remaining);
+    q=Math.min(+q||0,c.remaining); if(q<=0||price<=0)return;
+    t.sells.push({qty:q,price});
+    const c2=tradeCalc(t);
+    if(c2.remaining>0){ // ask the price for the rest; keep it listed
+      let np=prompt(`${gp(q)} sold. Sell the remaining ${gp(c2.remaining)} at what price each?`, t.sellPrice);
+      np=+np; if(np>0)t.sellPrice=np;
+      t.status="partial";
+    } else t.status="partial"; // fully filled — click Mark sold to close
+  }
+  else if(act==="sold"){t.status="sold";}
+  else if(act==="delsell"){const si=+b.dataset.si;t.sells.splice(si,1);if(t.status==="sold")t.status="partial";if(!t.sells.length&&t.status==="partial")t.status="selling";}
   saveTrades();renderTrades();
 });
 
