@@ -2692,7 +2692,7 @@ function attachAutocomplete(input){
 /* ---------- flipping guide (top-right button + first-visit tip) ---------- */
 function guideHTML(){return `
   <p class="glead">Flipping means <b>buying an item at its low price and selling it at its higher price</b>. The gap, minus the 2% GE tax, is your profit. Here's the whole loop.</p>
-  <div class="gjump">Jump to: <button class="gchip" onclick="gjump('g-terms')">Terms</button><button class="gchip" onclick="gjump('g-steps')">The steps</button><button class="gchip" onclick="gjump('g-tools')">Using the tool</button><button class="gchip" onclick="gjump('g-mistakes')">Avoid mistakes</button><button class="gchip gskip" data-c>Skip →</button></div>
+  <div class="gjump">Jump to: <button class="gchip" onclick="gjump('g-terms')">Terms</button><button class="gchip" onclick="gjump('g-steps')">The steps</button><button class="gchip" onclick="gjump('g-trades')">My Trades</button><button class="gchip" onclick="gjump('g-tools')">Using the tool</button><button class="gchip" onclick="gjump('g-mistakes')">Avoid mistakes</button><button class="gchip gskip" data-c>Skip →</button></div>
   <div class="gcards" id="g-terms">
     <div class="gcard"><div class="gk">Instabuy</div><p>The <b>higher</b> price — what you pay to buy instantly, and what you <b>sell into</b>.</p></div>
     <div class="gcard"><div class="gk">Instasell</div><p>The <b>lower</b> price — what you get selling instantly, and where you <b>place a buy offer</b>.</p></div>
@@ -2710,6 +2710,19 @@ function guideHTML(){return `
     <li><b>Sell high.</b> Place a <b>sell offer at the Instabuy price</b>. Use <b>Record fill</b> for each batch (partial sells at different prices are fine).</li>
     <li><b>Profit.</b> Hit <b>Mark sold</b> — the tool shows your realized profit after tax.</li>
   </ol>
+  <h3 class="gh" id="g-trades">Tracking in My Trades</h3>
+  <p class="glead" style="margin-bottom:10px">Log a flip and the tool walks it through its whole life, doing the tax math for you:</p>
+  <ol class="gsteps">
+    <li><b>Add a buy</b> — item, quantity and price (<b>Use live</b> fills the current instasell). It starts as <b>Buying</b>.</li>
+    <li><b>Mark bought</b> the moment your buy offer fills in game.</li>
+    <li><b>Sell</b> — list the remaining at a price. As batches fill, hit <b>Record fill</b> (quantity + price). Partial sells at different prices are all tracked in the sales history, each with its own profit.</li>
+    <li><b>Mark sold</b> when it's fully gone — the row shows realized profit after the 2% tax, and the cards up top total everything.</li>
+  </ol>
+  <ul class="glist">
+    <li><b>Portfolios</b> — keep separate books (main account, alt, a seasonal run). Switch, rename, <b>Reset</b> or delete any one on its own.</li>
+    <li><b>Edit anything</b> — the <b>⋯</b> on a trade and the <b>✎</b> on a recorded sale let you fix a wrong price or quantity.</li>
+    <li><b>Add to trades</b> straight from any item's page with the live price pre-filled.</li>
+  </ul>
   <h3 class="gh" id="g-tools">Make the tool do the work</h3>
   <ul class="glist">
     <li><b>Presets &amp; filters</b> narrow the catalog to good flips. <b>Stack</b> + <b>Fill in</b> show the best flips for <i>your</i> bank that fill in a set time.</li>
@@ -2741,18 +2754,24 @@ function tourFromGuide(){const o=document.querySelector(".guideov");if(o)o.remov
 
 /* ---------- interactive spotlight tour ---------- */
 const TOUR=[
-  {sel:"#navGroups",t:"Navigation",d:"Switch between sections here: GE Tracker (flipping tools), Money Making, Market, and Top Items."},
-  {sel:"#ddPreset",t:"Presets — start here",d:"Pick a ready-made preset like Fast Buy (quick fills) or Slow Buy (big margins) to surface good flips instantly."},
-  {sel:".searchwrap",t:"Search any item",d:"Type a name to find any item. Search ignores your filters, so you'll always find what you look for."},
-  {sel:".filtergroup",t:"Filters",d:"Narrow by margin, volume and price. Or use the Stack + Fill-in dropdowns to match your bank and how fast you want fills."},
-  {sel:"#geTable thead tr",t:"Reading a flip",d:"Each row shows Instabuy / Instasell, Margin, Profit (after 2% tax), ROI, volume and more. Click any row for the full item page."},
-  {sel:"#guideBtn",t:"You're set",d:"Open the full written guide anytime from here. Buy low, sell high — happy flipping!"}
+  {view:"finder",sel:"#navGroups",t:"Navigation",d:"Switch between sections here: GE Tracker (flipping tools), Money Making, Market, and Top Items."},
+  {view:"finder",sel:"#ddPreset",t:"Presets — start here",d:"Pick a ready-made preset like Fast Buy (quick fills) or Slow Buy (big margins) to surface good flips instantly."},
+  {view:"finder",sel:".searchwrap",t:"Search any item",d:"Type a name to find any item. Search ignores your filters, so you'll always find what you look for."},
+  {view:"finder",sel:".filtergroup",t:"Filters & scenario",d:"Narrow by margin, volume and price. Or use the Stack + Fill-in dropdowns to match your bank and how fast you want fills."},
+  {view:"finder",sel:"#geTable thead tr",t:"Reading a flip",d:"Each row shows Instabuy / Instasell, Margin, Profit (after 2% tax), ROI, volume and more. Click any row for the full item page."},
+  {view:"trades",sel:"#tradeform",t:"My Trades — log a flip",d:"Add a buy: item, quantity and price ('Use live' fills the current price). This starts tracking the trade."},
+  {view:"trades",sel:"#tradeTable thead tr",t:"The flip lifecycle",d:"Mark Bought when it fills → Sell (list a price) → Record fill for each batch you sell → Mark sold. It tracks partial sells and realized profit after tax."},
+  {view:"trades",sel:".bookbar",t:"Portfolios",d:"Keep separate trade books (main, alt, seasonal). Switch, rename, reset or delete any one on its own."},
+  {view:"alerts",sel:"#alertForm",t:"Price alerts",d:"Get a sound + browser notification when an item hits a target price — set it and leave the tab open."},
+  {view:"finder",sel:"#guideBtn",t:"You're set",d:"Open the full written guide anytime from here. Buy low, sell high — happy flipping!"}
 ];
 let tourI=0,tourEls=null;
-function startTour(){ dismissTip(); if(typeof showView==="function")showView("finder"); tourI=0; if(!tourEls){const hi=document.createElement("div");hi.className="tourhi";const tip=document.createElement("div");tip.className="tourtip";document.body.appendChild(hi);document.body.appendChild(tip);tourEls={hi,tip};} setTimeout(showTourStep,80); }
+function startTour(){ dismissTip(); if(typeof showView==="function")showView("finder"); tourI=0; if(!tourEls){const hi=document.createElement("div");hi.className="tourhi";const tip=document.createElement("div");tip.className="tourtip";document.body.appendChild(hi);document.body.appendChild(tip);tourEls={hi,tip};} setTimeout(showTourStep,120); }
 function endTour(){ if(tourEls){tourEls.hi.remove();tourEls.tip.remove();tourEls=null;} try{localStorage.setItem("rs3flip_seentour","1");}catch(e){} }
 function showTourStep(){
   const step=TOUR[tourI]; if(!step){endTour();return;}
+  if(step.view&&typeof showView==="function")showView(step.view);
+  setTimeout(()=>{
   const el=document.querySelector(step.sel);
   if(!el){tourI++;return showTourStep();}
   el.scrollIntoView({block:"center",behavior:"smooth"});
@@ -2769,6 +2788,7 @@ function showTourStep(){
     const bk=tip.querySelector(".tt-back"); if(bk)bk.onclick=()=>{tourI--;showTourStep();};
     tip.querySelector(".tt-skip").onclick=endTour;
   },320);
+  },step.view?340:60);
 }
 
 try{ if(!localStorage.getItem("rs3flip_seenguide")){const t=document.getElementById("firstTip");if(t)t.hidden=false;} }catch(e){}
