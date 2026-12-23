@@ -261,6 +261,7 @@
   .stbadge{display:inline-block;font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;border:1px solid transparent}
   .st-buying{color:#d8a24a;background:rgba(216,162,74,.12);border-color:rgba(216,162,74,.3)}
   .st-bought{color:#6fa8d6;background:rgba(111,168,214,.12);border-color:rgba(111,168,214,.3)}
+  .st-selling{color:#d8a24a;background:rgba(216,162,74,.12);border-color:rgba(216,162,74,.3)}
   .st-partial{color:#c9a0e0;background:rgba(179,136,224,.12);border-color:rgba(179,136,224,.3)}
   .st-sold{color:var(--green);background:rgba(86,197,133,.12);border-color:var(--greenLine)}
   .tacts{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -1305,7 +1306,7 @@ function tradeCalc(t){
   const roi=costOfSold>0?realized/costOfSold*100:0;
   return {invested,soldQty,remaining,revenue,taxTot,realized,roi};
 }
-const STATUS_LABEL={buying:"Buying",bought:"Bought",partial:"Partially sold",sold:"Sold · closed"};
+const STATUS_LABEL={buying:"Buying",bought:"Bought",selling:"Selling · waiting",partial:"Partially sold",sold:"Sold · closed"};
 const tradeSellOpen=new Set();
 
 document.getElementById("tradeform").addEventListener("submit",e=>{
@@ -1332,13 +1333,16 @@ function renderTrades(){
   document.getElementById("tradeRows").innerHTML=TRADES.map(t=>{
     const c=tradeCalc(t);
     const live=items.find(x=>x.name.toLowerCase()===t.item.toLowerCase());
-    const statusCls=t.status==="sold"?"st-sold":t.status==="partial"?"st-partial":t.status==="bought"?"st-bought":"st-buying";
+    const statusCls=t.status==="sold"?"st-sold":t.status==="partial"?"st-partial":t.status==="selling"?"st-selling":t.status==="bought"?"st-bought":"st-buying";
     const soldStr=c.soldQty>0?`${gp(c.soldQty)}/${gp(t.qty)}`:'—';
     const profitStr=c.soldQty>0?`<b class="${c.realized>=0?'pos':'neg'}">${c.realized>=0?'+':''}${abbr(c.realized)}</b> <span class="mut">(${c.roi>=0?'+':''}${c.roi.toFixed(1)}%)</span>`:'<span class="mut">—</span>';
     let actions="";
     if(t.status==="buying")actions=`<button class="btn2 tbtn" data-act="bought" data-id="${t.id}">✓ Mark bought</button>`;
-    else if(t.status==="bought"||t.status==="partial"){
-      actions=`<button class="btn2 tbtn" data-act="sellform" data-id="${t.id}">${c.remaining>0?'Sell':'Add sale'}</button>`+(c.soldQty>0?`<button class="btn tbtn" data-act="sold" data-id="${t.id}">✓ Mark sold</button>`:"");
+    else if(t.status==="bought"){
+      actions=`<button class="btn2 tbtn" data-act="startsell" data-id="${t.id}">Sell</button>`;
+    }
+    else if(t.status==="selling"||t.status==="partial"){
+      actions=`<button class="btn2 tbtn" data-act="sellform" data-id="${t.id}">＋ Record sale</button>`+(c.soldQty>0?`<button class="btn tbtn" data-act="sold" data-id="${t.id}">✓ Mark sold</button>`:"");
     }
     actions+=`<button class="del" data-act="del" data-id="${t.id}" title="Delete">✕</button>`;
     let row=`<tr>
@@ -1351,13 +1355,13 @@ function renderTrades(){
       <td class="mono">${profitStr}</td>
       <td class="l"><div class="tacts">${actions}</div></td>
     </tr>`;
-    if(tradeSellOpen.has(String(t.id))&&(t.status==="bought"||t.status==="partial")){
+    if(tradeSellOpen.has(String(t.id))&&(t.status==="selling"||t.status==="partial")){
       const sellsList=(t.sells||[]).map(s=>`${gp(s.qty)} @ ${gp(s.price)}`).join(" · ");
       row+=`<tr class="sellrow"><td colspan="8"><div class="sellbox">
-        <span class="mut">Sell ${t.item} (${gp(c.remaining)} left)${sellsList?` · sold so far: ${sellsList}`:''}</span>
-        <label>Sell price each<input type="number" min="0" class="sellP" data-id="${t.id}" placeholder="sold for" value="${live?live.high:''}"></label>
-        <label>Quantity<input type="number" min="1" class="sellQ" data-id="${t.id}" value="${c.remaining}"></label>
-        <button class="btn tbtn" data-act="addsell" data-id="${t.id}">Add sale</button>
+        <span class="mut">Record a sale for ${t.item} — ${gp(c.remaining)} left${sellsList?` · sold so far: ${sellsList}`:''}. Record each batch sold at its price.</span>
+        <label>Items sold<input type="number" min="1" class="sellQ" data-id="${t.id}" value="${c.remaining}"></label>
+        <label>Sold price each<input type="number" min="0" class="sellP" data-id="${t.id}" placeholder="sold for" value="${live?live.high:''}"></label>
+        <button class="btn tbtn" data-act="addsell" data-id="${t.id}">Record sale</button>
         <button class="btn2 tbtn" data-act="closesell" data-id="${t.id}">Done</button>
       </div></td></tr>`;
     }
@@ -1382,6 +1386,7 @@ document.getElementById("tradeRows").addEventListener("click",e=>{
   const act=b.dataset.act;
   if(act==="del"){TRADES=TRADES.filter(x=>String(x.id)!==String(id));}
   else if(act==="bought"){t.status="bought";}
+  else if(act==="startsell"){t.status="selling";tradeSellOpen.add(id);}
   else if(act==="sellform"){if(tradeSellOpen.has(id))tradeSellOpen.delete(id);else tradeSellOpen.add(id);}
   else if(act==="closesell"){tradeSellOpen.delete(id);}
   else if(act==="sold"){t.status="sold";tradeSellOpen.delete(id);}
