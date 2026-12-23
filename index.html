@@ -422,6 +422,7 @@
     <button class="tab" id="tabAlerts" onclick="showView('alerts')">Alerts <span id="alertBadge" class="badge2" style="display:none">0</span></button>
     <button class="tab" id="tabTrain" onclick="showView('train')">Training</button>
     <button class="tab" id="tabAlch" onclick="showView('alch')">High Alch</button>
+    <button class="tab" id="tabDecant" onclick="showView('decant')">Decanting</button>
   </nav>
 </div></header>
 
@@ -567,6 +568,11 @@
   </div>
   <div class="count" id="alchNote"></div>
   <div class="wrap" id="alchTableWrap"></div>
+</div>
+
+<div id="viewDecant" hidden>
+  <div class="count" id="decantNote"></div>
+  <div class="wrap" id="decantTableWrap"></div>
 </div>
 
 <div id="viewItem" hidden></div>
@@ -1075,16 +1081,19 @@ function showView(v){
   document.getElementById("viewAlerts").hidden=(v!=="alerts");
   document.getElementById("viewTraining").hidden=(v!=="train");
   document.getElementById("viewAlch").hidden=(v!=="alch");
+  document.getElementById("viewDecant").hidden=(v!=="decant");
   document.getElementById("viewItem").hidden=(v!=="item");
   document.getElementById("tabFinder").classList.toggle("on",v==="finder");
   document.getElementById("tabTrades").classList.toggle("on",v==="trades");
   document.getElementById("tabAlerts").classList.toggle("on",v==="alerts");
   document.getElementById("tabTrain").classList.toggle("on",v==="train");
   document.getElementById("tabAlch").classList.toggle("on",v==="alch");
+  document.getElementById("tabDecant").classList.toggle("on",v==="decant");
   if(v==="trades")renderTrades();
   if(v==="alerts")renderAlerts();
   if(v==="train")renderTraining();
   if(v==="alch")renderAlch();
+  if(v==="decant")renderDecant();
   window.scrollTo(0,0);
 }
 
@@ -1365,6 +1374,49 @@ function renderAlch(){
 }
 renderDD("ddAlchStack","alchStack",ALCH_STACK_OPTS,()=>renderAlch());
 document.getElementById("alchF2P").addEventListener("change",renderAlch);
+
+/* ---------- Decanting (potion-dose arbitrage) ---------- */
+function renderDecant(){
+  const tax=p=>p>=50?Math.floor(p*0.02):0;
+  const fams={};
+  for(const it of items){
+    const m=it.name.match(/^(.*) \(([1-4])\)$/);
+    if(!m)continue;
+    (fams[m[1]]=fams[m[1]]||{})[+m[2]]=it;
+  }
+  let rows=[];
+  for(const base in fams){
+    const doses=fams[base], present=Object.keys(doses).map(Number);
+    if(present.length<2)continue;
+    let bestBuy=null,bestSell=null;
+    present.forEach(d=>{const it=doses[d]; if(!it.low||!it.high)return;
+      const buyPD=it.low/d, sellPD=(it.high-tax(it.high))/d;
+      if(!bestBuy||buyPD<bestBuy.pd)bestBuy={d,pd:buyPD,it};
+      if(!bestSell||sellPD>bestSell.pd)bestSell={d,pd:sellPD,it};
+    });
+    if(!bestBuy||!bestSell||bestBuy.d===bestSell.d)continue;
+    const profitPD=bestSell.pd-bestBuy.pd;
+    if(profitPD<=0)continue;
+    const vol=Math.min(bestBuy.it.volume||0,bestSell.it.volume||0);
+    rows.push({base,bestBuy,bestSell,profitPD,vol,icon:bestSell.it.icon,id:bestSell.it.id});
+  }
+  rows=rows.filter(r=>r.vol>=20).sort((a,b)=>b.profitPD*1000-a.profitPD*1000||b.vol-a.vol).slice(0,120);
+  document.getElementById("decantNote").innerHTML=`Potion <b>decanting</b> profit · buy the cheapest dose, decant, sell the richest dose (2% tax on the sale) · ranked by profit per 1,000 doses · live GE prices.`;
+  document.getElementById("decantTableWrap").innerHTML=`<table class="traintbl"><thead><tr>
+      <th class="l">#</th><th class="l">Potion</th><th>Buy as</th><th>Sell as</th><th>Profit / dose</th><th>Profit / 1k doses</th><th>Daily volume</th>
+    </tr></thead><tbody>`+
+    rows.map((r,i)=>`<tr class="alchrow" data-id="${r.id}">
+      <td class="l mut mono">${i+1}</td>
+      <td class="l skname"><img class="tski" src="${IMG(r.icon)}" onerror="this.style.visibility='hidden'" alt=""><a style="color:${nameColor(r.base)}">${r.base}</a></td>
+      <td class="mono">(${r.bestBuy.d}) · ${gp(Math.round(r.bestBuy.pd))}/dose</td>
+      <td class="mono mut">(${r.bestSell.d}) · ${gp(Math.round(r.bestSell.pd))}/dose</td>
+      <td class="mono pos"><b>+${gp(Math.round(r.profitPD))}</b></td>
+      <td class="mono pos">+${abbr(r.profitPD*1000)}</td>
+      <td class="mono mut">${abbr(r.vol)}</td>
+    </tr>`).join("")+`</tbody></table>`;
+  document.getElementById("decantTableWrap").querySelectorAll(".alchrow").forEach(tr=>tr.onclick=()=>openDetail(+tr.dataset.id));
+  if(!rows.length)document.getElementById("decantTableWrap").innerHTML=`<div class="empty">No profitable decants right now.</div>`;
+}
 
 /* ---------- price alerts ---------- */
 let ALERTS=JSON.parse(localStorage.getItem("rs3flip_alerts")||"[]");
