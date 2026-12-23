@@ -1087,7 +1087,9 @@ const BUILTIN={
   "Big Ticket":{minPrice:"10000000",minVol:"5",sort:"profit",_pf:{maxSpread:4}},
   "Big Ticket High ROI":{minPrice:"10000000",minVol:"5",minMargin:"1000",sort:"roi",_pf:{maxSpread:3}},
   "F2P Items":{listMode:"f2p",minVol:"100",minMargin:"100",sort:"profit",_pf:{maxSpread:4}},
-  "High Alch Profit":{minVol:"100",minPrice:"100",sort:"alchProfit",_pf:{alchOnly:true,maxSpread:4}}
+  "High Alch Profit":{minVol:"100",minPrice:"100",sort:"alchProfit",_pf:{alchOnly:true,maxSpread:4}},
+  "Low Buy":{minVol:"2000",minMargin:"50",minPrice:"50",maxPrice:"50000",sort:"profit",_pf:{maxSpread:4}},
+  "Fast Buy":{minVol:"20000",minMargin:"20",minPrice:"20",sort:"liquidity",_pf:{maxSpread:4}}
 };
 // Top-items views (rs3.exchange "Top Items"): pure sort-based market movers
 const TOPITEMS={
@@ -1132,7 +1134,9 @@ const PRESET_ICONS={
   "Big Ticket":IMG("Onyx.png"),
   "Big Ticket High ROI":IMG("Dragonstone.png"),
   "F2P Items":IMG("Fire rune.png"),
-  "High Alch Profit":IMG("Gold bar.png")
+  "High Alch Profit":IMG("Gold bar.png"),
+  "Low Buy":IMG("Coins 25.png"),
+  "Fast Buy":IMG("Cannonball.png")
 };
 const TOP_ICONS={
   "Risers":IMG("Magic logs.png"),
