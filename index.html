@@ -7,6 +7,9 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='88'%3E🪙%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://runescape.wiki">
+<link rel="dns-prefetch" href="https://runescape.wiki">
+<link rel="preconnect" href="https://prices.runescape.wiki">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root{
@@ -941,7 +944,7 @@ function render(){
       <td class="c-exp l"><span class="chev ${exp?'open':''}" data-exp="${it.id}">▸</span></td>
       <td class="c-fav l"><span class="star ${FAV.has(it.id)?'on':''}" data-id="${it.id}">${FAV.has(it.id)?'★':'☆'}</span></td>
       <td class="c-rank l mut mono">${i+1}</td>
-      <td class="c-name name l"><img loading="lazy" src="${IMG(it.icon)}" onerror="this.style.visibility='hidden'">
+      <td class="c-name name l"><img loading="eager" decoding="async" src="${IMG(it.icon)}" onerror="this.style.visibility='hidden'">
         <a style="color:${nameColor(it.name)}">${it.name}</a></td>
       <td class="c-high mono price${fH}" title="${gp(it.high)} gp">${abbr(it.high)}<span class="gp">gp</span></td>
       <td class="c-low mono price${fL}" title="${gp(it.low)} gp">${abbr(it.low)}<span class="gp">gp</span></td>
