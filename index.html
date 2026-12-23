@@ -99,13 +99,18 @@
   .toolbar,.count,.wrap,.summary,.tradeform,footer,.itempage{max-width:1340px;margin-left:auto;margin-right:auto;width:100%}
 
   /* ---------------- toolbar ---------------- */
-  .toolbar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;padding:13px 22px;border-bottom:1px solid var(--line);background:var(--bg2)}
-  .tbgroup{display:flex;align-items:center;gap:9px;background:var(--panel);border:1px solid var(--line);border-radius:var(--rsm);padding:8px 12px}
-  .tbgroup .tbl{font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);font-weight:600}
-  .tbsep{width:1px;height:24px;background:var(--line);margin:0 3px}
-  .fsearch{min-width:180px;padding:8px 12px;border:1px solid var(--line);border-radius:var(--rsm);background:var(--panel);color:var(--text);font-size:13.5px;outline:none;font-family:var(--ui)}
+  .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:14px 22px;border-bottom:1px solid var(--line);background:var(--bg2)}
+  .tbgroup{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:var(--rsm);padding:0 13px;height:40px;transition:border-color .12s}
+  .tbgroup:focus-within,.tbgroup:hover{border-color:var(--goldDim)}
+  .tbgroup .tbl{font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:var(--goldDim);font-weight:700}
+  .tbsep{width:1px;height:22px;background:var(--line);margin:0 3px}
+  .searchwrap{position:relative;display:flex;align-items:center;flex:1;min-width:180px;max-width:280px}
+  .searchic{position:absolute;left:12px;width:15px;height:15px;color:var(--muted);pointer-events:none}
+  .fsearch{width:100%;height:40px;padding:0 12px 0 35px;border:1px solid var(--line);border-radius:var(--rsm);background:var(--panel);color:var(--text);font-size:13.5px;outline:none;font-family:var(--ui);transition:border-color .12s}
   .fsearch::placeholder{color:var(--muted)}
   .fsearch:focus{border-color:var(--gold)}
+  .searchwrap:focus-within .searchic{color:var(--gold)}
+  .toolbar .btn,.toolbar .btn2{height:40px;display:inline-flex;align-items:center}
   .fnum{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:var(--rsm);padding:7px 12px}
   .fnum span{font-size:9.5px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);font-weight:600}
   .fnum input{width:86px;background:none;border:none;color:var(--text);font-size:13.5px;outline:none;font-variant-numeric:tabular-nums}
@@ -550,7 +555,7 @@
   <button class="btn2" id="savePreset">+ Save</button>
   <button class="btn2" id="resetFilters">↺ Reset</button>
   <span class="tbsep"></span>
-  <input class="fsearch" type="search" id="q" placeholder="Search item…">
+  <div class="searchwrap"><svg class="searchic" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg><input class="fsearch" type="search" id="q" placeholder="Search item…"></div>
   <div class="tbgroup filtergroup">
     <span class="tbl">Filters</span>
     <label class="fmini"><span>Margin ≥</span><input type="number" id="minMargin" value="0"></label>
