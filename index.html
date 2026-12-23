@@ -535,15 +535,29 @@
   .fttour{background:var(--gold);color:#1c1405;border:none;border-radius:var(--rsm);padding:6px 12px;font-weight:700;font-size:12px;cursor:pointer}
   .ftclose{background:var(--bg2);color:var(--muted);border:1px solid var(--line);border-radius:var(--rsm);padding:6px 12px;font-weight:600;font-size:12px;cursor:pointer}
   /* spotlight tour */
-  .tourhi{position:fixed;border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,.66);border:2px solid var(--gold);z-index:300;pointer-events:none;transition:all .25s ease}
-  .tourtip{position:fixed;z-index:301;background:var(--panel);border:1px solid var(--lineGold);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow)}
-  .tt-h{color:var(--gold);font-weight:700;font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
-  .tt-n{color:var(--muted);font-size:11px;font-weight:600}
-  .tt-d{color:var(--soft);font-size:13px;line-height:1.5;margin:8px 0 12px}
+  .tourhi{position:fixed;border-radius:9px;box-shadow:0 0 0 9999px rgba(0,0,0,.68), 0 0 0 2px var(--gold), 0 0 22px 2px rgba(240,180,69,.45);z-index:300;pointer-events:none;transition:all .28s cubic-bezier(.4,0,.2,1);animation:tourpulse 2s ease-in-out infinite}
+  @keyframes tourpulse{0%,100%{box-shadow:0 0 0 9999px rgba(0,0,0,.68), 0 0 0 2px var(--gold), 0 0 18px 1px rgba(240,180,69,.35)}50%{box-shadow:0 0 0 9999px rgba(0,0,0,.68), 0 0 0 2px var(--gold), 0 0 26px 4px rgba(240,180,69,.55)}}
+  .tourtip{position:fixed;z-index:301;background:var(--panel);border:1px solid var(--lineGold);border-radius:var(--r);padding:14px 16px 15px;box-shadow:var(--shadow);transition:left .22s ease,top .22s ease}
+  .tt-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+  .tt-step{font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:var(--goldDim);font-weight:700}
+  .tt-x{background:none;border:none;color:var(--muted);cursor:pointer;font-size:13px;padding:0 2px;line-height:1}
+  .tt-x:hover{color:var(--text)}
+  .tt-h{color:var(--gold);font-weight:700;font-size:15px;font-family:var(--display)}
+  .tt-d{color:var(--soft);font-size:13px;line-height:1.55;margin:7px 0 12px}
+  .tt-dots{display:flex;gap:5px;margin-bottom:12px}
+  .tt-dot{width:6px;height:6px;border-radius:50%;background:var(--line);transition:background .15s}
+  .tt-dot.done{background:var(--goldDim)}
+  .tt-dot.on{background:var(--gold);box-shadow:0 0 5px rgba(240,180,69,.6)}
   .tt-b{display:flex;gap:8px;align-items:center}
-  .tt-b button{border-radius:var(--rsm);padding:7px 13px;font-size:12.5px;font-weight:600;cursor:pointer;font-family:var(--ui);border:1px solid var(--line);background:var(--bg2);color:var(--soft)}
-  .tt-skip{margin-right:auto;border-color:transparent!important;color:var(--muted)!important}
-  .tt-next{background:var(--gold)!important;color:#1c1405!important;border:none!important}
+  .tt-b button{border-radius:var(--rsm);padding:8px 14px;font-size:12.5px;font-weight:600;cursor:pointer;font-family:var(--ui);border:1px solid var(--line);background:var(--bg2);color:var(--soft);transition:.12s}
+  .tt-back{}
+  .tt-back:hover:not([disabled]){border-color:var(--goldDim);color:var(--text)}
+  .tt-back[disabled]{opacity:.35;cursor:default}
+  .tt-next{margin-left:auto;background:var(--gold)!important;color:#1c1405!important;border:none!important}
+  .tt-next:hover{background:var(--goldSoft)!important}
+  .tt-arrow{position:absolute;width:12px;height:12px;background:var(--panel);border:1px solid var(--lineGold)}
+  .tt-arrow.up{top:-7px;border-right:none;border-bottom:none;transform:rotate(45deg)}
+  .tt-arrow.down{bottom:-7px;border-left:none;border-top:none;transform:rotate(45deg)}
   .guideov{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:210;animation:fade .14s ease;padding:16px}
   .guidebox{background:var(--panel);border:1px solid var(--lineGold);border-radius:var(--r);width:780px;max-width:100%;max-height:88vh;display:flex;flex-direction:column;box-shadow:var(--shadow);animation:pop .16s ease}
   .guidehd{display:flex;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid var(--line)}
@@ -2766,8 +2780,9 @@ const TOUR=[
   {view:"finder",sel:"#guideBtn",t:"You're set",d:"Open the full written guide anytime from here. Buy low, sell high — happy flipping!"}
 ];
 let tourI=0,tourEls=null;
-function startTour(){ dismissTip(); if(typeof showView==="function")showView("finder"); tourI=0; if(!tourEls){const hi=document.createElement("div");hi.className="tourhi";const tip=document.createElement("div");tip.className="tourtip";document.body.appendChild(hi);document.body.appendChild(tip);tourEls={hi,tip};} setTimeout(showTourStep,120); }
-function endTour(){ if(tourEls){tourEls.hi.remove();tourEls.tip.remove();tourEls=null;} try{localStorage.setItem("rs3flip_seentour","1");}catch(e){} }
+function tourKey(e){ if(!tourEls)return; if(e.key==="ArrowRight"||e.key==="Enter"){e.preventDefault();tourI++;showTourStep();} else if(e.key==="ArrowLeft"){e.preventDefault();if(tourI>0){tourI--;showTourStep();}} else if(e.key==="Escape"){endTour();} }
+function startTour(){ dismissTip(); if(typeof showView==="function")showView("finder"); tourI=0; if(!tourEls){const hi=document.createElement("div");hi.className="tourhi";const tip=document.createElement("div");tip.className="tourtip";document.body.appendChild(hi);document.body.appendChild(tip);tourEls={hi,tip};document.addEventListener("keydown",tourKey);} setTimeout(showTourStep,120); }
+function endTour(){ if(tourEls){tourEls.hi.remove();tourEls.tip.remove();tourEls=null;document.removeEventListener("keydown",tourKey);} try{localStorage.setItem("rs3flip_seentour","1");}catch(e){} }
 function showTourStep(){
   const step=TOUR[tourI]; if(!step){endTour();return;}
   if(step.view&&typeof showView==="function")showView(step.view);
@@ -2776,17 +2791,25 @@ function showTourStep(){
   if(!el){tourI++;return showTourStep();}
   el.scrollIntoView({block:"center",behavior:"smooth"});
   setTimeout(()=>{
-    if(!tourEls)return; const r=el.getBoundingClientRect(), pad=6, {hi,tip}=tourEls;
+    if(!tourEls)return; const r=el.getBoundingClientRect(), pad=7, {hi,tip}=tourEls, N=TOUR.length;
     hi.style.left=(r.left-pad)+"px";hi.style.top=(r.top-pad)+"px";hi.style.width=(r.width+pad*2)+"px";hi.style.height=(r.height+pad*2)+"px";
-    tip.innerHTML=`<div class="tt-h">${step.t}<span class="tt-n">${tourI+1}/${TOUR.length}</span></div><div class="tt-d">${step.d}</div><div class="tt-b">${tourI>0?'<button class="tt-back">Back</button>':''}<button class="tt-skip">Skip</button><button class="tt-next">${tourI===TOUR.length-1?'Done':'Next →'}</button></div>`;
-    const tw=300; tip.style.width=tw+"px";
-    const th=tip.offsetHeight||150;
-    let top=r.bottom+12; if(top+th>window.innerHeight-10)top=Math.max(10,r.top-th-12);
-    let left=Math.min(Math.max(10,r.left),window.innerWidth-tw-10);
+    const dots=TOUR.map((_,k)=>`<i class="tt-dot${k===tourI?' on':''}${k<tourI?' done':''}"></i>`).join("");
+    tip.innerHTML=`<div class="tt-top"><span class="tt-step">Step ${tourI+1} of ${N}</span><button class="tt-x" title="Skip tour">✕</button></div>
+      <div class="tt-h">${step.t}</div>
+      <div class="tt-d">${step.d}</div>
+      <div class="tt-dots">${dots}</div>
+      <div class="tt-b"><button class="tt-back" ${tourI===0?'disabled':''}>← Back</button><button class="tt-next">${tourI===N-1?'Done ✓':'Next →'}</button></div>
+      <div class="tt-arrow"></div>`;
+    const tw=320; tip.style.width=tw+"px"; const th=tip.offsetHeight||180;
+    let below=true, top=r.bottom+15;
+    if(top+th>window.innerHeight-10){below=false;top=Math.max(10,r.top-th-15);}
+    let left=Math.min(Math.max(10,r.left+r.width/2-tw/2),window.innerWidth-tw-10);
     tip.style.left=left+"px";tip.style.top=top+"px";
+    const arrow=tip.querySelector(".tt-arrow"); arrow.className="tt-arrow "+(below?"up":"down");
+    arrow.style.left=Math.min(Math.max(18,(r.left+r.width/2)-left),tw-18)+"px";
     tip.querySelector(".tt-next").onclick=()=>{tourI++;showTourStep();};
-    const bk=tip.querySelector(".tt-back"); if(bk)bk.onclick=()=>{tourI--;showTourStep();};
-    tip.querySelector(".tt-skip").onclick=endTour;
+    const bk=tip.querySelector(".tt-back"); if(bk)bk.onclick=()=>{if(tourI>0){tourI--;showTourStep();}};
+    tip.querySelector(".tt-x").onclick=endTour;
   },320);
   },step.view?340:60);
 }
