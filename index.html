@@ -465,7 +465,7 @@
   .dc-trans{display:flex;align-items:center;gap:7px}
   .dc-ic{position:relative;display:inline-flex;flex:none}
   .dc-ic img{width:26px;height:26px;object-fit:contain}
-  .dc-dose{position:absolute;right:-5px;bottom:-5px;background:var(--panel2);border:1px solid var(--lineGold);border-radius:50%;min-width:15px;height:15px;padding:0 2px;display:flex;align-items:center;justify-content:center;font-size:9px;color:var(--gold);font-family:var(--mono);font-weight:700}
+  .dc-dose{position:absolute;right:-5px;bottom:-5px;background:var(--panel2);border:1px solid rgba(111,179,232,.5);border-radius:50%;min-width:15px;height:15px;padding:0 2px;display:flex;align-items:center;justify-content:center;font-size:9px;color:#6fb3e8;font-family:var(--mono);font-weight:700}
   .dc-arrow{color:var(--muted);font-size:13px}
   .dc-plus{color:var(--muted);font-size:12px;margin:0 1px}
   .rc-name{display:flex;align-items:center;gap:10px}
@@ -475,7 +475,7 @@
   .al-item{display:flex;align-items:center;gap:10px}
   .al-ic{display:inline-flex;flex-direction:column;align-items:center;flex:none;line-height:1}
   .al-ic img{width:26px;height:26px;object-fit:contain}
-  .al-qty{font-size:9px;color:var(--gold);font-family:var(--mono);font-weight:700;margin-bottom:1px}
+  .al-qty{font-size:9px;color:#6fb3e8;font-family:var(--mono);font-weight:700;margin-bottom:1px}
   .dc-name{color:var(--gold);font-weight:600;margin-left:6px;text-decoration:none;font-size:13.5px}
   .dc-name:hover{text-decoration:underline}
   .dc-sub{font-size:10px;color:var(--muted);margin-top:1px}
@@ -2050,18 +2050,28 @@ function renderDump(){
     document.getElementById("dumpTableWrap").innerHTML=`<div class="empty">No sharp drops detected yet. 24h change builds up as the tool runs across a couple of days. You can also set per-item drop alerts in the Alerts tab.</div>`;
     return;
   }
-  document.getElementById("dumpNote").innerHTML=`<b>Dump alerts</b> · biggest 24h price drops with real volume · possible buy-the-dip opportunities · live GE prices.`;
-  document.getElementById("dumpTableWrap").innerHTML=`<table class="traintbl"><thead><tr>
-      <th class="l">#</th><th class="l">Item</th><th>Price</th><th>24h change</th><th>Volume</th><th>Buy limit</th>
+  document.getElementById("dumpNote").innerHTML=`<b>Dump alerts</b> · items that got <b>sold off</b> (24h price drop) · rebound = profit if it climbs back to its pre-dump price (after 2% tax) · live GE prices.`;
+  document.getElementById("dumpTableWrap").innerHTML=`<table class="traintbl rtbl"><thead><tr>
+      <th class="l">#</th><th class="l">Item</th><th class="l">Now</th><th>Drop</th><th>Volume</th><th>Rebound</th><th>Each</th><th class="l">Liquidity</th><th>Traded</th>
     </tr></thead><tbody>`+
-    list.map((it,i)=>`<tr class="alchrow" data-id="${it.id}">
-      <td class="l mut mono">${i+1}</td>
-      <td class="l skname"><img class="tski" src="${IMG(it.icon)}" onerror="this.style.visibility='hidden'" alt=""><a style="color:${nameColor(it.name)}">${it.name}</a></td>
-      <td class="mono">${gp(it.low)}</td>
-      <td class="mono neg"><b>▼${Math.abs(it.change24h).toFixed(1)}%</b></td>
-      <td class="mono mut">${abbr(it.volume)}</td>
-      <td class="mono mut">${it.limit?gp(it.limit):'—'}</td>
-    </tr>`).join("")+`</tbody></table>`;
+    list.map((it,i)=>{
+      const cur=it.low, drop=it.change24h;
+      const usual=drop<0?cur/(1+drop/100):cur;
+      const eachR=Math.round(usual*0.98-cur);
+      const limit=it.limit||0, total=eachR*(limit>0?limit:1000);
+      const liq=liqLabel(it.volume), buyT=(limit>0&&it.volume>0)?limit/(it.volume/24):null;
+      return `<tr class="alchrow" data-id="${it.id}">
+        <td class="l mut mono">${i+1}</td>
+        <td class="l"><div class="rc-name"><img class="rc-ico" src="${IMG(it.icon)}" onerror="this.style.visibility='hidden'" alt=""><div><a class="dc-name" style="color:${nameColor(it.name)}">${it.name}</a><div class="dc-sub neg">▾ Sell-off</div></div></div></td>
+        <td class="l mono"><span class="neg">▼</span> ${gp(cur)}<span class="gp">gp</span><div class="liqsub">usually ${gp(Math.round(usual))}</div></td>
+        <td class="mono neg"><b>▼${Math.abs(drop).toFixed(1)}%</b></td>
+        <td class="mono mut">${abbr(it.volume)}</td>
+        <td class="mono"><b class="${total>=0?'pos':'neg'}">${total>=0?'+':''}${abbr(total)}</b><div class="profsub">if it recovers</div></td>
+        <td class="mono ${eachR>=0?'pos':'neg'}">${eachR>=0?'+':''}${gp(eachR)}</td>
+        <td class="l">${liqBars()}<span class="${liq.c}" style="font-weight:600">${liq.t}</span><div class="liqsub">buy ~${fmtFill(buyT)}</div></td>
+        <td class="mono mut"><span class="tdot"></span>${ago(it.last)}</td>
+      </tr>`;
+    }).join("")+`</tbody></table>`;
   document.getElementById("dumpTableWrap").querySelectorAll(".alchrow").forEach(tr=>tr.onclick=()=>openDetail(+tr.dataset.id));
 }
 
