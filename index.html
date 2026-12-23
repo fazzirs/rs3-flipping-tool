@@ -254,6 +254,7 @@
   .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);margin-top:14px}
   .stat{background:var(--panel);padding:13px 16px}
   .stat .k{font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:600}
+  .static{width:14px;height:14px;object-fit:contain;vertical-align:middle;margin-right:2px}
   .stat .v{font-size:15.5px;font-weight:600;margin-top:5px;font-variant-numeric:tabular-nums}
   .stat .v.g{color:var(--green)} .stat .v.r{color:var(--red)}
   .chartwrap{padding:18px 22px 22px}
@@ -337,6 +338,53 @@
     .pricecards{grid-template-columns:1fr}
   }
 
+  /* ---------------- training ---------------- */
+  .trainwrap{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;padding:18px 22px 4px;max-width:1340px;margin:0 auto;width:100%}
+  /* in-game style SKILLS panel */
+  .skillpanel{flex:none;width:300px;background:linear-gradient(180deg,#141008,#100c06);border:1px solid var(--line);border-radius:var(--r);padding:10px;box-shadow:var(--shadow)}
+  .skillpanel-h{font-family:var(--display);font-size:15px;color:var(--gold);font-weight:600;letter-spacing:1px;text-transform:uppercase;padding:2px 2px 9px;border-bottom:1px solid var(--line);margin-bottom:9px}
+  .skillgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+  .skilltile{display:flex;align-items:center;justify-content:space-between;gap:6px;
+    background:linear-gradient(180deg,#2b2318,#191307);border:1px solid #0c0a06;border-radius:4px;
+    box-shadow:inset 0 1px 0 rgba(255,220,150,.06), inset 0 0 0 1px rgba(90,74,42,.5);
+    padding:6px 8px;height:38px;cursor:pointer;transition:box-shadow .12s}
+  .skilltile img{width:22px;height:22px;object-fit:contain;flex:none}
+  .skilltile .sn{font-size:13px;font-weight:700;font-family:var(--mono);color:#d8ccb2}
+  .skilltile .sn.pos{color:var(--green)}
+  .skilltile.on{box-shadow:inset 0 0 0 2px var(--gold)}
+  .skilltile.empty{opacity:.4}
+  .skilltile.empty .sn{color:var(--muted)}
+  .skilltile:hover{box-shadow:inset 0 0 0 1px var(--goldDim), inset 0 1px 0 rgba(90,74,42,.5)}
+  .trainmain{flex:1;min-width:320px}
+  .toppanel{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .toppanel .topitem{flex:1;min-width:240px}
+  .toptitle{width:100%;font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);font-weight:700;margin-bottom:-2px}
+  .topitem{display:flex;gap:11px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;cursor:pointer;transition:border-color .12s}
+  .topitem:hover{border-color:var(--goldDim)}
+  .topitem img{width:30px;height:30px;object-fit:contain;flex:none}
+  .toplabel{font-size:9.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--gold);font-weight:700}
+  .topm{font-size:12.5px;color:var(--text);margin:2px 0}
+  .topstats{font-size:11.5px;color:var(--muted);font-family:var(--mono)}
+  .trainctl{display:flex;gap:10px;padding:4px 22px 0;max-width:1340px;margin:0 auto;width:100%}
+  @media(max-width:820px){.skillgrid{grid-template-columns:repeat(6,1fr)}.toppanel{width:100%}}
+  .traintbl{width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--line);min-width:720px}
+  .traintbl th,.traintbl td{padding:9px 13px;text-align:right;white-space:nowrap}
+  .traintbl th.l,.traintbl td.l{text-align:left}
+  .traintbl thead th{background:var(--head);color:var(--muted);font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--line)}
+  .traintbl tbody tr{background:var(--row)}
+  .traintbl tbody tr:nth-child(even){background:var(--rowAlt)}
+  .traintbl tbody td{border-bottom:1px solid var(--line)}
+  .skrow,.alchrow{cursor:pointer}
+  .skrow:hover,.alchrow:hover{background:var(--rowHover)!important}
+  .alchrow:hover td:first-child{box-shadow:inset 2px 0 0 var(--gold)}
+  .skrow:hover td:first-child{box-shadow:inset 2px 0 0 var(--gold)}
+  .skname{font-weight:600;color:var(--gold)}
+  .tski{width:18px;height:18px;object-fit:contain;vertical-align:middle;margin-right:7px}
+  .traintbl:not(.has-budget) .c-bud{display:none}
+  /* training tier ratings */
+  .t-profit{color:var(--green)} .t-vcheap{color:#86d9a6} .t-cheap{color:#b8d98a}
+  .t-mod{color:#d8a24a} .t-exp{color:var(--red)}
+
   /* ---------------- footer ---------------- */
   footer{padding:18px 22px;color:var(--muted);font-size:11.5px;border-top:1px solid var(--line);background:var(--bg2);line-height:1.7}
   footer code{color:var(--goldDim);font-family:var(--mono)}
@@ -372,6 +420,8 @@
     <button class="tab on" id="tabFinder" onclick="showView('finder')">Flip Finder</button>
     <button class="tab" id="tabTrades" onclick="showView('trades')">My Trades</button>
     <button class="tab" id="tabAlerts" onclick="showView('alerts')">Alerts <span id="alertBadge" class="badge2" style="display:none">0</span></button>
+    <button class="tab" id="tabTrain" onclick="showView('train')">Training</button>
+    <button class="tab" id="tabAlch" onclick="showView('alch')">High Alch</button>
   </nav>
 </div></header>
 
@@ -484,6 +534,39 @@
     </table>
   </div>
   <div class="count" id="alertEmpty" style="display:none">No alerts yet. Alerts check while the tool is open.</div>
+</div>
+
+<div id="viewTraining" hidden>
+  <div class="trainwrap">
+    <div class="skillpanel">
+      <div class="skillpanel-h">Skills</div>
+      <div class="skillgrid" id="skillTabs"></div>
+    </div>
+    <div class="trainmain">
+      <div class="toppanel" id="topPanel"></div>
+      <div class="trainctl">
+        <button class="btn2" id="allSkills" onclick="trainSkill='all';renderTraining()">All skills</button>
+        <div class="tbgroup"><span class="tbl">Budget</span>
+          <div class="dd" id="ddBudget"></div>
+          <input type="hidden" id="budgetSel" value="any">
+        </div>
+      </div>
+      <div class="count" id="trainNote"></div>
+      <div class="wrap" id="trainTableWrap"></div>
+    </div>
+  </div>
+</div>
+
+<div id="viewAlch" hidden>
+  <div class="trainctl">
+    <div class="tbgroup"><span class="tbl">Stack</span>
+      <div class="dd" id="ddAlchStack"></div>
+      <input type="hidden" id="alchStack" value="100000000">
+    </div>
+    <label class="chk" style="color:var(--soft)"><input type="checkbox" id="alchF2P"> F2P only</label>
+  </div>
+  <div class="count" id="alchNote"></div>
+  <div class="wrap" id="alchTableWrap"></div>
 </div>
 
 <div id="viewItem" hidden></div>
@@ -631,6 +714,7 @@ function build(){
       id:+id,name:m.name,icon:m.icon||m.name+".png",members:!!m.members,
       high,low,gross,tax,profit,roi,volume,
       limit,potential:profit*(limit||0),
+      highalch:m.highalch||0,
       alchProfit:(m.highalch||0)-low,
       liquidity:limit>0?volume/limit:0,
       change24h,
@@ -989,12 +1073,18 @@ function showView(v){
   document.getElementById("viewFinder").hidden=(v!=="finder");
   document.getElementById("viewTrades").hidden=(v!=="trades");
   document.getElementById("viewAlerts").hidden=(v!=="alerts");
+  document.getElementById("viewTraining").hidden=(v!=="train");
+  document.getElementById("viewAlch").hidden=(v!=="alch");
   document.getElementById("viewItem").hidden=(v!=="item");
   document.getElementById("tabFinder").classList.toggle("on",v==="finder");
   document.getElementById("tabTrades").classList.toggle("on",v==="trades");
   document.getElementById("tabAlerts").classList.toggle("on",v==="alerts");
+  document.getElementById("tabTrain").classList.toggle("on",v==="train");
+  document.getElementById("tabAlch").classList.toggle("on",v==="alch");
   if(v==="trades")renderTrades();
   if(v==="alerts")renderAlerts();
+  if(v==="train")renderTraining();
+  if(v==="alch")renderAlch();
   window.scrollTo(0,0);
 }
 
@@ -1080,6 +1170,202 @@ document.getElementById("exportCsv").addEventListener("click",()=>{
   const a=document.createElement("a");a.href=url;a.download="rs3-flips.csv";a.click();URL.revokeObjectURL(url);
 });
 
+/* ---------- training: cost per XP (prices live from GE, XP rates from RuneScape Wiki) ---------- */
+const TRAIN=[
+  {s:"Firemaking",m:"Burn elder logs",xp:450,in:[["Elder logs",1]]},
+  {s:"Firemaking",m:"Burn magic logs",xp:303.8,in:[["Magic logs",1]]},
+  {s:"Firemaking",m:"Burn yew logs",xp:202.5,in:[["Yew logs",1]]},
+  {s:"Firemaking",m:"Burn maple logs",xp:135.5,in:[["Maple logs",1]]},
+  {s:"Firemaking",m:"Burn willow logs",xp:90,in:[["Willow logs",1]]},
+  {s:"Firemaking",m:"Burn oak logs",xp:60,in:[["Oak logs",1]]},
+  {s:"Cooking",m:"Cook raw rocktail",xp:225,in:[["Raw rocktail",1]],out:["Rocktail",1]},
+  {s:"Cooking",m:"Cook raw shark",xp:210,in:[["Raw shark",1]],out:["Shark",1]},
+  {s:"Cooking",m:"Cook raw monkfish",xp:150,in:[["Raw monkfish",1]],out:["Monkfish",1]},
+  {s:"Cooking",m:"Cook raw lobster",xp:120,in:[["Raw lobster",1]],out:["Lobster",1]},
+  {s:"Crafting",m:"Cut onyx",xp:167.5,in:[["Uncut onyx",1]],out:["Onyx",1]},
+  {s:"Crafting",m:"Cut dragonstone",xp:137.5,in:[["Uncut dragonstone",1]],out:["Dragonstone",1]},
+  {s:"Crafting",m:"Cut diamond",xp:107.5,in:[["Uncut diamond",1]],out:["Diamond",1]},
+  {s:"Crafting",m:"Cut ruby",xp:85,in:[["Uncut ruby",1]],out:["Ruby",1]},
+  {s:"Crafting",m:"Cut emerald",xp:67.5,in:[["Uncut emerald",1]],out:["Emerald",1]},
+  {s:"Crafting",m:"Cut sapphire",xp:50,in:[["Uncut sapphire",1]],out:["Sapphire",1]},
+  {s:"Prayer",m:"Frost dragon bones (gilded altar)",xp:630,in:[["Frost dragon bones",1]]},
+  {s:"Prayer",m:"Ourg bones (gilded altar)",xp:490,in:[["Ourg bones",1]]},
+  {s:"Prayer",m:"Dragon bones (gilded altar)",xp:252,in:[["Dragon bones",1]]},
+  {s:"Construction",m:"Mahogany planks (furniture)",xp:140,in:[["Mahogany plank",1]]},
+  {s:"Construction",m:"Oak planks (furniture)",xp:60,in:[["Oak plank",1]]},
+  {s:"Herblore",m:"Super restore (3)",xp:142.5,in:[["Snapdragon potion (unf)",1],["Red spider's eggs",1]],out:["Super restore (3)",1]},
+  {s:"Herblore",m:"Prayer potion (3)",xp:87.5,in:[["Ranarr potion (unf)",1],["Snape grass",1]],out:["Prayer potion (3)",1]}
+];
+function priceByName(n){const k=n.toLowerCase();return items.find(x=>x.name.toLowerCase()===k)||null;}
+// RS3 skills in the in-game SKILLS panel order (3 columns, left→right, top→bottom)
+const SKILLS=["Attack","Constitution","Mining","Strength","Agility","Smithing","Defence","Herblore","Fishing","Ranged","Thieving","Cooking","Prayer","Crafting","Firemaking","Magic","Fletching","Woodcutting","Runecrafting","Slayer","Farming","Construction","Hunter","Summoning","Dungeoneering","Divination","Invention","Archaeology","Necromancy"];
+const skillIcon=s=>IMG(s+"-icon.png");
+// approximate actions/hour per skill (for XP/hr & profit/hr estimates)
+const SKILL_RATE={Firemaking:1000,Cooking:1300,Crafting:1300,Prayer:1600,Construction:1500,Herblore:2500};
+let trainSkill="all";
+
+// compute every method against live prices
+function computeTrain(){
+  return TRAIN.map(r=>{
+    let cost=0,missing=false;
+    for(const inp of r.in){const it=priceByName(inp[0]); if(!it)missing=true; else cost+=it.high*inp[1];}
+    let outVal=0; if(r.out){const it=priceByName(r.out[0]); if(!it)missing=true; else outVal=it.low*r.out[1];}
+    const net=cost-outVal, cpx=net/r.xp, rate=SKILL_RATE[r.s]||0;
+    return Object.assign({},r,{cost,outVal,net,cpx,missing,xphr:r.xp*rate,profithr:net<0?(-net*rate):0});
+  });
+}
+function bestPerSkill(all){
+  const by={};
+  all.forEach(r=>{if(r.missing)return;const b=by[r.s];if(!b||r.cpx<b.cpx)by[r.s]=r;});
+  return by;
+}
+function renderSkillTabs(){
+  const el=document.getElementById("skillTabs"); if(!el)return;
+  const best=bestPerSkill(computeTrain());
+  const tile=(s,on)=>{
+    const b=best[s]; const has=!!b;
+    let num="—",cls="";
+    if(has){ if(b.cpx<=0){num="+"+abbr(b.profithr?b.profithr:(-b.net));cls="pos";} else {num=b.cpx<10?b.cpx.toFixed(1):abbr(Math.round(b.cpx));} }
+    return `<button class="skilltile ${on?'on':''} ${has?'':'empty'}" data-skill="${s}" title="${s}${has?' · best '+(b.cpx<=0?'profits while training':b.cpx.toFixed(2)+' gp/xp'):' — no GE method yet'}">
+      <img src="${skillIcon(s)}" onerror="this.style.display='none'" alt="">
+      <span class="sn ${cls}">${num}</span></button>`;
+  };
+  el.innerHTML=SKILLS.map(s=>tile(s,trainSkill===s)).join("");
+  el.querySelectorAll(".skilltile").forEach(bt=>bt.onclick=()=>{trainSkill=bt.dataset.skill;renderSkillTabs();renderTraining();});
+}
+function renderTopPanel(all){
+  const el=document.getElementById("topPanel"); if(!el)return;
+  const ok=all.filter(r=>!r.missing);
+  const profit=ok.filter(r=>r.profithr>0).sort((a,b)=>b.profithr-a.profithr);
+  const cheap=ok.slice().sort((a,b)=>a.cpx-b.cpx);
+  const pick=profit[0]||cheap[0];
+  if(!pick){el.innerHTML="";return;}
+  const row=(label,r)=>`<div class="topitem" onclick="trainSkill='${r.s}';renderSkillTabs();renderTraining()">
+      <img src="${skillIcon(r.s)}" onerror="this.style.display='none'" alt="">
+      <div class="topmeta"><div class="toplabel">${label}</div><div class="topm">${r.s} · ${r.m}</div>
+        <div class="topstats"><span class="${r.cpx<=0?'pos':''}">${r.cpx<=0?'+':''}${Math.abs(r.cpx).toFixed(2)} gp/xp</span> · <span class="mut">${abbr(r.xphr)} xp/hr</span>${r.profithr>0?` · <span class="pos">+${abbr(r.profithr)} gp/hr</span>`:''}</div>
+      </div></div>`;
+  el.innerHTML=`<div class="toptitle">Best to train now</div>`+
+    (profit[0]?row("Most profitable",profit[0]):"")+
+    row("Cheapest XP",cheap[0]);
+}
+// rating tier from cost per xp (profit-aware), rs3.exchange-style
+function tierOf(cpx,net){
+  if(net<=0)return {l:"Profits",c:"t-profit"};
+  if(cpx<2)return {l:"Very cheap",c:"t-vcheap"};
+  if(cpx<6)return {l:"Cheap",c:"t-cheap"};
+  if(cpx<18)return {l:"Moderate",c:"t-mod"};
+  return {l:"Expensive",c:"t-exp"};
+}
+function cpxStr(r){return `${r.cpx<=0?'+':''}${Math.abs(r.cpx).toFixed(2)}`;}
+function renderTraining(){
+  const budSel=document.getElementById("budgetSel").value;
+  const budget=budSel==="any"?null:+budSel;
+  const all=computeTrain();
+  renderSkillTabs(); renderTopPanel(all);
+  const wrap=document.getElementById("trainTableWrap");
+  document.getElementById("allSkills").classList.toggle("on",trainSkill==="all");
+
+  if(trainSkill==="all"){
+    const best=Object.values(bestPerSkill(all)).sort((a,b)=>a.cpx-b.cpx);
+    document.getElementById("trainNote").innerHTML=`The cheapest skills to train right now · best GE-buyable method per skill · prices live, XP from the wiki.`;
+    wrap.innerHTML=`<table class="traintbl"><thead><tr>
+        <th class="l">#</th><th class="l">Skill</th><th class="l">Cheapest method</th><th>Cost / XP</th><th>XP / hr</th><th>Profit / hr</th><th class="l">Rating</th>
+      </tr></thead><tbody>`+
+      best.map((r,i)=>{const t=tierOf(r.cpx,r.net);return `<tr class="skrow" data-skill="${r.s}">
+        <td class="l mut mono">${i+1}</td>
+        <td class="l skname"><img class="tski" src="${skillIcon(r.s)}" onerror="this.style.display='none'" alt="">${r.s}</td>
+        <td class="l">${r.m}</td>
+        <td class="mono ${t.c}"><b>${cpxStr(r)}</b> gp/xp</td>
+        <td class="mono mut">${abbr(r.xphr)}</td>
+        <td class="mono ${r.profithr>0?'pos':'mut'}">${r.profithr>0?'+'+abbr(r.profithr):'—'}</td>
+        <td class="l ${t.c}">${t.l}</td>
+      </tr>`;}).join("")+`</tbody></table>`;
+    wrap.querySelectorAll(".skrow").forEach(tr=>tr.onclick=()=>{trainSkill=tr.dataset.skill;renderTraining();});
+    return;
+  }
+
+  // single-skill drill-down: its method tiers
+  let rows=all.filter(r=>r.s===trainSkill).map(r=>{
+    const o=Object.assign({},r);
+    if(budget!=null&&!r.missing){ if(r.net<=0){o.bxp=Infinity;o.bcost=0;} else {o.actions=Math.floor(budget/r.net);o.bxp=o.actions*r.xp;o.bcost=o.actions*r.net;} }
+    return o;
+  }).sort((a,b)=>(a.missing-b.missing)||(a.cpx-b.cpx));
+  const bl=budget==null?"":` · XP for <b>${abbr(budget)} gp</b>`;
+  document.getElementById("trainNote").innerHTML=`<img class="tski" src="${skillIcon(trainSkill)}" onerror="this.style.display='none'" alt=""><b style="color:var(--gold)">${trainSkill}</b> training methods · cheapest first${bl}. XP/hr &amp; profit/hr are estimates.`;
+  if(!rows.length){
+    wrap.innerHTML=`<div class="empty">No GE-buyable method for ${trainSkill} yet. Available: Firemaking, Cooking, Crafting, Prayer, Construction, Herblore — more coming.</div>`;
+    return;
+  }
+  wrap.innerHTML=`<table class="traintbl ${budget!=null?'has-budget':''}"><thead><tr>
+      <th class="l">Method</th><th>XP / action</th><th>Cost / action</th><th>Output</th><th>Net / action</th><th>Cost / XP</th><th class="l">Rating</th><th>XP / hr</th><th>Profit / hr</th>
+      <th class="c-bud">XP for budget</th><th class="c-bud">Total cost</th>
+    </tr></thead><tbody>`+
+    rows.map(r=>{
+      if(r.missing)return `<tr><td class="l">${r.m}</td><td class="mono">${r.xp}</td><td colspan="9" class="mut">live price unavailable</td></tr>`;
+      const t=tierOf(r.cpx,r.net);
+      const netStr=r.net>0?('-'+gp(Math.round(r.net))):('+'+gp(Math.round(-r.net)));
+      const bud=budget==null?"":`<td class="c-bud mono">${r.bxp===Infinity?'<span class="pos">∞</span>':abbr(r.bxp)+' xp'}</td><td class="c-bud mono mut">${r.bxp===Infinity?'—':gp(Math.round(r.bcost))}</td>`;
+      return `<tr>
+        <td class="l">${r.m}</td>
+        <td class="mono">${r.xp}</td>
+        <td class="mono">${gp(Math.round(r.cost))}</td>
+        <td class="mono mut">${r.out?gp(Math.round(r.outVal)):'—'}</td>
+        <td class="mono ${r.net<=0?'pos':'neg'}">${netStr}</td>
+        <td class="mono ${t.c}"><b>${cpxStr(r)}</b> gp/xp</td>
+        <td class="l ${t.c}">${t.l}</td>
+        <td class="mono mut">${abbr(r.xphr)}</td>
+        <td class="mono ${r.profithr>0?'pos':'mut'}">${r.profithr>0?'+'+abbr(r.profithr):'—'}</td>
+        ${bud}
+      </tr>`;
+    }).join("")+`</tbody></table>`;
+}
+const BUDGET_OPTS=[{v:"any",label:"Any budget"},{v:"10000000",label:"10m"},{v:"50000000",label:"50m"},{v:"100000000",label:"100m"},{v:"1000000000",label:"1b"},{v:"10000000000",label:"10b"}];
+renderDD("ddBudget","budgetSel",BUDGET_OPTS,()=>renderTraining());
+renderSkillTabs();
+
+/* ---------- High Alch (profit after nature runes, rs3.exchange-style) ---------- */
+const ALCH_XP=65; // Magic XP per High Level Alchemy cast
+const ALCH_STACK_OPTS=[{v:"10000000",label:"10m"},{v:"50000000",label:"50m"},{v:"100000000",label:"100m"},{v:"1000000000",label:"1b"},{v:"any",label:"Any"}];
+function renderAlch(){
+  const stackSel=document.getElementById("alchStack").value;
+  const stack=stackSel==="any"?Infinity:+stackSel;
+  const f2p=document.getElementById("alchF2P").checked;
+  const natIt=items.find(x=>x.name.toLowerCase()==="nature rune");
+  const NAT=natIt?natIt.low:325;
+  let list=items.filter(it=>it.highalch>0&&it.low>0&&it.volume>=50&&(!f2p||!it.members)).map(it=>{
+    const each=it.highalch-it.low-NAT;
+    const limCap=it.limit>0?it.limit:5000;
+    const qty=stack===Infinity?limCap:Math.min(limCap,Math.floor(stack/it.low));
+    return {it,each,qty,total:each*qty,cost:it.low*qty,gpxp:-each/ALCH_XP};
+  }).filter(r=>r.qty>0);
+  list.sort((a,b)=>b.total-a.total);
+  const top=list.slice(0,120);
+  const natImg=`<img class="tski" src="${IMG('Nature rune.png')}" onerror="this.style.display='none'" alt="">`;
+  const alchImg=`<img class="tski" src="${IMG('High Level Alchemy icon.png')}" onerror="this.style.display='none'" alt="">`;
+  document.getElementById("alchNote").innerHTML=`${alchImg}Most profitable items to <b>high alch</b> ${stack===Infinity?'':`for a <b>${abbr(stack)} gp</b> stack`} · after nature rune cost (${natImg}${gp(NAT)} gp) · live GE prices.`;
+  document.getElementById("alchTableWrap").innerHTML=`<table class="traintbl"><thead><tr>
+      <th class="l">#</th><th class="l">Item</th><th>Buy</th><th>Alch</th><th>Qty</th><th>Cost</th><th>Profit</th><th>Each</th><th>gp/xp</th>
+    </tr></thead><tbody>`+
+    top.map((r,i)=>{
+      const prof=r.each>=0;
+      return `<tr class="alchrow" data-id="${r.it.id}">
+        <td class="l mut mono">${i+1}</td>
+        <td class="l skname" style="color:var(--text)"><img class="tski" src="${IMG(r.it.icon)}" onerror="this.style.visibility='hidden'" alt=""><a style="color:${nameColor(r.it.name)}">${r.it.name}</a></td>
+        <td class="mono">${gp(r.it.low)}</td>
+        <td class="mono mut">${gp(r.it.highalch)}</td>
+        <td class="mono">${abbr(r.qty)}</td>
+        <td class="mono mut">${abbr(r.cost)}</td>
+        <td class="mono ${prof?'pos':'neg'}"><b>${prof?'+':''}${abbr(r.total)}</b></td>
+        <td class="mono ${prof?'pos':'neg'}">${prof?'+':''}${gp(r.each)}</td>
+        <td class="mono ${r.gpxp<=0?'pos':''}">${r.gpxp<=0?'+':''}${Math.abs(r.gpxp).toFixed(2)}</td>
+      </tr>`;
+    }).join("")+`</tbody></table>`;
+  document.getElementById("alchTableWrap").querySelectorAll(".alchrow").forEach(tr=>tr.onclick=()=>openDetail(+tr.dataset.id));
+}
+renderDD("ddAlchStack","alchStack",ALCH_STACK_OPTS,()=>renderAlch());
+document.getElementById("alchF2P").addEventListener("change",renderAlch);
+
 /* ---------- price alerts ---------- */
 let ALERTS=JSON.parse(localStorage.getItem("rs3flip_alerts")||"[]");
 function saveAlerts(){localStorage.setItem("rs3flip_alerts",JSON.stringify(ALERTS));}
@@ -1137,7 +1423,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!itemView.hidden)cl
 function closeDetail(){showView("finder");}
 itemView.addEventListener("click",e=>{const r=e.target.closest(".rcard");if(r)openDetail(+r.dataset.id);});
 
-function statCell(k,v,cls){return `<div class="stat"><div class="k">${k}</div><div class="v ${cls||''}">${v}</div></div>`;}
+function statCell(k,v,cls,icon){return `<div class="stat"><div class="k">${icon?`<img class="static" src="${icon}" onerror="this.style.display='none'" alt=""> `:""}${k}</div><div class="v ${cls||''}">${v}</div></div>`;}
 
 let DET={id:null,series:{},range:"1M"};
 // each range maps to a RS3 timeseries "lookback" window (6h/24h/7d/30d/6m/1y)
@@ -1382,8 +1668,8 @@ async function openDetail(id){
       ${statCell("Buy limit (4h)",it.limit?gp(it.limit):"—")}
       ${statCell("Limit cost",it.limit?abbr(it.low*it.limit)+" gp":"—")}
       ${statCell("Potential profit",(it.potential>=0?"+":"")+abbr(it.potential)+" gp",it.potential>0?"g":"")}
-      ${statCell("High alch",m.highalch?gp(m.highalch)+" gp":"—")}
-      ${statCell("Low alch",m.lowalch?gp(m.lowalch)+" gp":"—")}
+      ${statCell("High alch",m.highalch?gp(m.highalch)+" gp":"—",null,IMG("High Level Alchemy icon.png"))}
+      ${statCell("Low alch",m.lowalch?gp(m.lowalch)+" gp":"—",null,IMG("Low Level Alchemy icon.png"))}
       ${statCell("GE value",m.value?gp(m.value)+" gp":"—")}
       ${statCell("Members",m.members?"Yes":"No")}
     </div>
