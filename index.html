@@ -399,6 +399,7 @@
   .skrow:hover td:first-child{box-shadow:inset 2px 0 0 var(--gold)}
   .skname{font-weight:600;color:var(--gold)}
   .tski{width:22px;height:22px;object-fit:contain;vertical-align:middle;margin-right:8px}
+  .monimg{width:30px;height:30px;object-fit:contain;vertical-align:middle;margin-right:9px}
   .traintbl:not(.has-budget) .c-bud{display:none}
   /* training tier ratings */
   .t-profit{color:var(--green)} .t-vcheap{color:#86d9a6} .t-cheap{color:#b8d98a}
@@ -613,6 +614,13 @@
 </div>
 
 <div id="viewSlayer" hidden>
+  <div class="trainctl">
+    <input class="fsearch" type="search" id="slayerQ" placeholder="Search monster…">
+    <div class="tbgroup"><span class="tbl">Master</span>
+      <div class="dd" id="ddMaster"></div>
+      <input type="hidden" id="masterSel" value="all">
+    </div>
+  </div>
   <div class="count" id="slayerNote"></div>
   <div class="wrap" id="slayerTableWrap"></div>
 </div>
@@ -1625,7 +1633,11 @@ function scheduleSlayerRender(){ if(mobDirty)return; mobDirty=setTimeout(()=>{mo
 let slayerSort="profit";
 function renderSlayer(){
   document.getElementById("slayerNote").innerHTML=`<img class="tski" src="${IMG('Slayer-icon.png')}" onerror="this.style.display='none'" alt="">All <b>slayer monsters</b> (${SLAYER_RAW.length}) · slayer level · weakness · assigning masters (by category) · <b>full drop table priced live from the GE</b> · profit/kill = Σ drop rate × live value. <span class="mut">Loads from the wiki as you scroll. Click a monster for its full drops + map.</span> <button class="btn2" id="slSort" style="padding:4px 10px;font-size:12px">Sort: ${slayerSort==="profit"?"Profit":"Name"}</button>`;
-  let names=SLAYER_RAW.slice();
+  const q=(document.getElementById("slayerQ").value||"").trim().toLowerCase();
+  const master=document.getElementById("masterSel").value;
+  if(master!=="all"){ SLAYER_RAW.forEach(n=>{if(!MOB[n]&&!mobQueue.includes(n))mobQueue.push(n);}); pumpMob(); }
+  let names=SLAYER_RAW.filter(n=>!q||n.toLowerCase().includes(q));
+  if(master!=="all")names=names.filter(n=>MOB[n]&&!MOB[n].err&&(MOB[n].masters||"").indexOf(master)>=0);
   if(slayerSort==="profit")names.sort((a,b)=>((MOB[b]&&MOB[b].ev)||-1)-((MOB[a]&&MOB[a].ev)||-1));
   else names.sort();
   const body=names.map(name=>{
@@ -1635,7 +1647,7 @@ function renderSlayer(){
     const cell=v=>loaded?v:(d&&d.err?'<span class="mut">—</span>':'<span class="skel" style="width:34px"></span>');
     let row=`<tr class="slrow" data-mon="${name.replace(/"/g,'&quot;')}">
       <td class="l"><span class="chev ${exp?'open':''}">▸</span></td>
-      <td class="l skname"><img class="tski" src="${IMG('Slayer-icon.png')}" onerror="this.style.display='none'" alt="">${name}</td>
+      <td class="l skname"><img class="monimg" src="${IMG(name+'.png')}" onerror="this.onerror=null;this.src='${IMG('Slayer-icon.png')}'" alt="">${name}</td>
       <td class="mono">${cell(loaded?(d.lvl||'—'):'')}</td>
       <td class="l">${loaded?`<span class="${weakClass(d.weak)}">${d.weak}</span>`:cell('')}</td>
       <td class="l mut">${loaded?(d.masters||'—'):cell('')}</td>
@@ -1654,7 +1666,8 @@ function renderSlayer(){
     }
     return row;
   }).join("");
-  document.getElementById("slayerTableWrap").innerHTML=`<table class="traintbl"><thead><tr>
+  const emptyMsg=!names.length?`<div class="empty">${master!=="all"?"Loading monsters to find "+master+"'s assignments…":"No monsters match your search."}</div>`:"";
+  document.getElementById("slayerTableWrap").innerHTML=emptyMsg+`<table class="traintbl"${!names.length?' style="display:none"':''}><thead><tr>
       <th class="l"></th><th class="l">Monster</th><th>Slayer</th><th class="l">Weakness</th><th class="l">Masters</th><th class="l">Best drop (live)</th><th>Profit / kill</th>
     </tr></thead><tbody>${body}</tbody></table>`;
   const sb=document.getElementById("slSort"); if(sb)sb.onclick=()=>{slayerSort=slayerSort==="profit"?"name":"profit";renderSlayer();};
@@ -1671,6 +1684,10 @@ function observeMobs(){
   mobObs=new IntersectionObserver(ents=>{ents.forEach(e=>{if(!e.isIntersecting)return;const n=e.target.dataset.mon.replace(/&quot;/g,'"');if(!MOB[n]&&!mobQueue.includes(n)){mobQueue.push(n);pumpMob();}});},{rootMargin:"200px"});
   document.querySelectorAll(".slrow").forEach(tr=>{const n=tr.dataset.mon.replace(/&quot;/g,'"');if(!MOB[n])mobObs.observe(tr);});
 }
+const MASTERS=["Turael","Mazchna","Vannaka","Chaeldar","Sumona","Duradel","Kuradal","Morvran","Laniakea","Mandrith"];
+const MASTER_OPTS=[{v:"all",label:"All masters"}].concat(MASTERS.map(m=>({v:m,label:m,icon:IMG(m+".png")})));
+renderDD("ddMaster","masterSel",MASTER_OPTS,()=>renderSlayer());
+document.getElementById("slayerQ").addEventListener("input",()=>renderSlayer());
 
 /* ---------- price alerts ---------- */
 let ALERTS=JSON.parse(localStorage.getItem("rs3flip_alerts")||"[]");
