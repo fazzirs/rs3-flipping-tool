@@ -175,9 +175,10 @@
   td[title]{cursor:default}
   tbody tr[data-id] td[title]{cursor:pointer}
   .c-exp,.c-fav,.c-rank{width:1%;white-space:nowrap}
-  .c-spark{width:72px;text-align:center}
-  .spark{display:inline-block;line-height:0}
-  .spark svg{display:block;margin:0 auto}
+  .c-spark{width:84px;text-align:center}
+  .spark{display:inline-flex;flex-direction:column;align-items:center;line-height:1;gap:1px}
+  .spark svg{display:block}
+  .spk-chg{font-size:9.5px;font-weight:600;font-variant-numeric:tabular-nums}
   .sparkna{color:var(--muted);font-size:11px}
   th.c-spark{cursor:default;text-align:center}
   td.c-rank{color:var(--muted);font-size:11.5px;text-align:left;padding-right:4px}
@@ -499,6 +500,12 @@
       <div class="segrow" id="pageSizes"></div>
       <div class="dd-head">Show columns</div>
       <div id="colToggles"></div>
+      <div class="dd-head">Backup</div>
+      <div class="segrow">
+        <button class="seg" id="exportBtn">⬇ Export</button>
+        <button class="seg" id="importBtn">⬆ Import</button>
+      </div>
+      <input type="file" id="importFile" accept="application/json" style="display:none">
     </div>
   </div>
 </div>
@@ -562,7 +569,9 @@
     <label>Condition<button type="button" class="btn2" id="aCond" data-cond="below" style="min-width:150px">Instasell drops below</button></label>
     <label>Price (gp)<input id="aPrice" type="number" min="0" placeholder="target price" style="width:150px" required></label>
     <button type="submit" class="btn">Add alert</button>
+    <button type="button" class="btn2" id="alertNotifBtn" onclick="enableAlertNotifs()">🔔 Enable notifications</button>
   </form>
+  <div class="count" style="padding-top:0">Alerts check every 6s while the tool is open. When one triggers you'll get a sound and (if enabled) a browser notification.</div>
   <div class="wrap">
     <table id="alertTable">
       <thead><tr><th class="l">Item</th><th>Condition</th><th>Target</th><th>Current</th><th>Status</th><th></th></tr></thead>
@@ -659,12 +668,14 @@ const HIST={};
 let SPARK={},sparkQueue=[],sparkActive=0,sparkObs=null;
 function sparkSvg(pts){
   if(!pts||pts.length<2)return '<span class="sparkna">—</span>';
-  const W=66,H=22,p=2,mn=Math.min(...pts),mx=Math.max(...pts);
+  const W=66,H=18,p=2,mn=Math.min(...pts),mx=Math.max(...pts);
   const X=i=>p+i/(pts.length-1)*(W-2*p);
   const Y=v=>p+(1-(v-mn)/((mx-mn)||1))*(H-2*p);
   const d=pts.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join(' ');
-  const up=pts[pts.length-1]>=pts[0];
-  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><path d="${d}" fill="none" stroke="${up?'#56c585':'#dd6a62'}" stroke-width="1.3"/></svg>`;
+  const first=pts[0],last=pts[pts.length-1],up=last>=first;
+  const chg=first>0?((last-first)/first*100):0;
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><path d="${d}" fill="none" stroke="${up?'#56c585':'#dd6a62'}" stroke-width="1.3"/></svg>`+
+    `<span class="spk-chg ${up?'pos':'neg'}" title="7-day change">${up?'▲':'▼'}${Math.abs(chg).toFixed(1)}%</span>`;
 }
 function drawSpark(id){document.querySelectorAll('.spark[data-spark="'+id+'"]').forEach(el=>{el.innerHTML=sparkSvg(SPARK[id]);});}
 async function fetchSpark(id){
@@ -1008,6 +1019,27 @@ document.getElementById("gearMenu").addEventListener("click",e=>{
     saveSettings();applyColumns();}
 });
 buildSettingsMenu();applyColumns();
+
+/* ---------- backup: export / import all saved data ---------- */
+const BACKUP_KEYS=["rs3flip_fav","rs3flip_presets","rs3flip_trades","rs3flip_alerts","rs3flip_settings","rs3flip_view","rs3flip_snaps","rs3flip_mob","rs3flip_theme"];
+document.getElementById("exportBtn").addEventListener("click",e=>{
+  e.stopPropagation();
+  const data={}; BACKUP_KEYS.forEach(k=>{const v=localStorage.getItem(k); if(v!=null)data[k]=v;});
+  const blob=new Blob([JSON.stringify({app:"rs3-flipping-tool",ts:Date.now(),data},null,2)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="rs3-flip-backup.json";a.click();URL.revokeObjectURL(a.href);
+});
+document.getElementById("importBtn").addEventListener("click",e=>{e.stopPropagation();document.getElementById("importFile").click();});
+document.getElementById("importFile").addEventListener("change",e=>{
+  const f=e.target.files[0]; if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{ try{const o=JSON.parse(r.result); const d=o.data||o;
+    if(!d||typeof d!=="object")throw 0;
+    if(!confirm("Restore this backup? It overwrites your current favorites, presets, trades and alerts."))return;
+    Object.keys(d).forEach(k=>{if(BACKUP_KEYS.includes(k))localStorage.setItem(k,d[k]);});
+    location.reload();
+  }catch(err){alert("That doesn't look like a valid backup file.");} };
+  r.readAsText(f);
+});
 
 /* ---------- presets & reset ---------- */
 const DEFAULTS={q:"",minMargin:"0",minVol:"100",minPrice:"0",maxPrice:"0",listMode:"all"};
@@ -1761,8 +1793,35 @@ document.getElementById("alertRows").addEventListener("click",e=>{
   const b=e.target.closest(".del");if(!b)return;
   ALERTS.splice(+b.dataset.ai,1);saveAlerts();renderAlerts();
 });
+/* alert notifications + sound */
+const ALERT_HIT=new Set();
+let audioCtx=null;
+function beep(){
+  try{ audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+    o.type="sine";o.frequency.value=880;o.connect(g);g.connect(audioCtx.destination);
+    g.gain.setValueAtTime(.001,audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.25,audioCtx.currentTime+.02);
+    g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.5);
+    o.start();o.stop(audioCtx.currentTime+.5);
+  }catch(e){}
+}
+function notifyAlert(a,cur){
+  const msg=`${a.item}: ${a.cond==="below"?"instasell ≤":"instabuy ≥"} ${gp(a.price)} (now ${gp(cur)})`;
+  if("Notification" in window&&Notification.permission==="granted"){try{new Notification("GE alert triggered",{body:msg});}catch(e){}}
+  beep();
+}
+function enableAlertNotifs(){
+  if(!("Notification" in window)){alert("This browser doesn't support notifications.");return;}
+  Notification.requestPermission().then(()=>{renderAlerts();});
+}
 function checkAlerts(){
-  let hits=0;ALERTS.forEach(a=>{if(alertState(a).hit)hits++;});
+  let hits=0;
+  ALERTS.forEach((a,i)=>{
+    const st=alertState(a); const key=a.item+"|"+a.cond+"|"+a.price;
+    if(st.hit){ hits++; if(!ALERT_HIT.has(key)){ALERT_HIT.add(key);notifyAlert(a,st.cur);} }
+    else ALERT_HIT.delete(key);
+  });
   const badge=document.getElementById("alertBadge");
   if(badge){badge.textContent=hits;badge.style.display=hits?"inline-block":"none";}
   const va=document.getElementById("viewAlerts");
