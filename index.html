@@ -1568,7 +1568,7 @@ function renderTrades(){
     else if(t.status==="selling"||t.status==="partial"){
       actions=`<button class="btn tbtn" data-act="fill" data-id="${t.id}">＋ Record fill</button><button class="btn2 tbtn" data-act="reprice" data-id="${t.id}">Reprice</button>`;
     }
-    if(t.status!=="sold")actions+=`<button class="btn2 tbtn" data-act="sold" data-id="${t.id}">✓ Mark sold</button>`;
+    if(t.status==="bought"||t.status==="selling"||t.status==="partial")actions+=`<button class="btn2 tbtn" data-act="sold" data-id="${t.id}">✓ Mark sold</button>`;
     actions+=`<button class="del" data-act="edit" data-id="${t.id}" title="Edit trade">⋯</button><button class="del" data-act="del" data-id="${t.id}" title="Delete trade">✕</button>`;
     const soldCls=(c.soldQty>=t.qty&&t.qty>0)?'pos':(c.soldQty>0?'t-part':'mut');
     const open=t.status!=="sold";
