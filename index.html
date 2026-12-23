@@ -403,6 +403,17 @@
   /* training tier ratings */
   .t-profit{color:var(--green)} .t-vcheap{color:#86d9a6} .t-cheap{color:#b8d98a}
   .t-mod{color:#d8a24a} .t-exp{color:var(--red)}
+  /* slayer */
+  .wk-melee{color:#e8955a;font-weight:600} .wk-range{color:#86d9a6;font-weight:600} .wk-mage{color:#6fa8d6;font-weight:600} .wk-none{color:var(--muted)}
+  .slrow{cursor:pointer}
+  .slrow:hover{background:var(--rowHover)!important}
+  .slexp td{background:var(--rowAlt);padding:0!important}
+  .slexpbox{padding:14px 18px}
+  .droplist{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 22px;margin-bottom:10px}
+  .drow{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:var(--soft);padding:2px 0}
+  .drow b{font-family:var(--mono);font-variant-numeric:tabular-nums}
+  .sllinks{border-top:1px solid var(--line);padding-top:9px;font-size:12.5px;color:var(--muted)}
+  .sllinks a{color:var(--gold)}
 
   /* ---------------- footer ---------------- */
   footer{padding:18px 22px;color:var(--muted);font-size:11.5px;border-top:1px solid var(--line);background:var(--bg2);line-height:1.7}
@@ -599,6 +610,11 @@
 <div id="viewDump" hidden>
   <div class="count" id="dumpNote"></div>
   <div class="wrap" id="dumpTableWrap"></div>
+</div>
+
+<div id="viewSlayer" hidden>
+  <div class="count" id="slayerNote"></div>
+  <div class="wrap" id="slayerTableWrap"></div>
 </div>
 
 <div id="viewItem" hidden></div>
@@ -1115,10 +1131,11 @@ const NAV=[
   {g:"GE Tracker",col:"#56c585",ic:GIC.tracker,tabs:[["finder","Flip Finder"],["trades","My Trades"],["alerts","Alerts"]]},
   {g:"Money Making",col:"#e0a63a",ic:GIC.coins,tabs:[["alch","High Alch"],["decant","Decanting"],["recipes","Recipes"],["dump","Dump Alerts"]]},
   {g:"Market",col:"#6fa8d6",ic:GIC.pulse,tabs:[["train","Training costs"]]},
-  {g:"Top Items",col:"#b388e0",ic:GIC.trophy,tabs:[["top:Risers","Risers"],["top:Fallers","Fallers"],["top:Most Traded","Most Traded"],["top:Most Expensive","Most Expensive"]]}
+  {g:"Top Items",col:"#b388e0",ic:GIC.trophy,tabs:[["top:Risers","Risers"],["top:Fallers","Fallers"],["top:Most Traded","Most Traded"],["top:Most Expensive","Most Expensive"]]},
+  {g:"Slayer",col:"#c65b5b",ic:`<img class="gic" src="${IMG('Slayer-icon.png')}" onerror="this.style.display='none'" alt="">`,tabs:[["slayer","Monsters"]]}
 ];
-const VIEWS={finder:"viewFinder",trades:"viewTrades",alerts:"viewAlerts",train:"viewTraining",alch:"viewAlch",decant:"viewDecant",recipes:"viewRecipes",dump:"viewDump",item:"viewItem"};
-const VIEW_RENDER={trades:renderTrades,alerts:renderAlerts,train:renderTraining,alch:renderAlch,decant:renderDecant,recipes:renderRecipes,dump:renderDump};
+const VIEWS={finder:"viewFinder",trades:"viewTrades",alerts:"viewAlerts",train:"viewTraining",alch:"viewAlch",decant:"viewDecant",recipes:"viewRecipes",dump:"viewDump",slayer:"viewSlayer",item:"viewItem"};
+const VIEW_RENDER={trades:renderTrades,alerts:renderAlerts,train:renderTraining,alch:renderAlch,decant:renderDecant,recipes:renderRecipes,dump:renderDump,slayer:renderSlayer};
 let curGroup=0;
 function groupOf(v){for(let i=0;i<NAV.length;i++)if(NAV[i].tabs.some(t=>t[0]===v))return i;return curGroup;}
 const TAB_IC={
@@ -1133,7 +1150,8 @@ const TAB_IC={
   "top:Risers":'<svg class="nic" viewBox="0 0 16 16"><path d="M2 12l4-4 3 2 5-6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   "top:Fallers":'<svg class="nic" viewBox="0 0 16 16"><path d="M2 4l4 4 3-2 5 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   "top:Most Traded":'<svg class="nic" viewBox="0 0 16 16"><path d="M8 1.5c1 3-2 3.5-2 6a2 2 0 004 0c0-1-.3-1.6-.6-2.2C10.3 6 12 7.8 12 10a4 4 0 11-8 0c0-3.3 3-5 4-8.5z" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>',
-  "top:Most Expensive":'<svg class="nic" viewBox="0 0 16 16"><path d="M4 2.5h8l3 4-7 8-7-8z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>'
+  "top:Most Expensive":'<svg class="nic" viewBox="0 0 16 16"><path d="M4 2.5h8l3 4-7 8-7-8z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+  slayer:`<img class="nic" src="${IMG('Slayer-icon.png')}" onerror="this.style.display='none'" alt="">`
 };
 function renderSidebar(active){
   const el=document.getElementById("sidebar"); if(!el)return;
@@ -1554,6 +1572,63 @@ function renderDump(){
       <td class="mono mut">${it.limit?gp(it.limit):'—'}</td>
     </tr>`).join("")+`</tbody></table>`;
   document.getElementById("dumpTableWrap").querySelectorAll(".alchrow").forEach(tr=>tr.onclick=()=>openDetail(+tr.dataset.id));
+}
+
+/* ---------- Slayer monsters (curated; data from the RuneScape Wiki, drops priced live) ---------- */
+// drop = [GE item name, probability (null if unknown), quantity?]
+const SLAYER=[
+  {n:"Rune dragon",lvl:1,weak:"No weakness",masters:["Morvran","Laniakea","The Raptor"],loc:"Mount Firewake, Kethsi",wiki:"Rune dragon",avg:70472,drops:[["Steadfast scale",1/768],["Draconic visage",1/512],["Glaiven wing-tip",1/768],["Ragefire gland",1/768],["Dragon longsword",4/128]]},
+  {n:"Acheron mammoth",lvl:96,weak:"Stab (melee)",masters:["Kuradal","Morvran","Laniakea","Mandrith","The Raptor"],loc:"Mammoth Iceberg · Frozen Waste Plateau (Wild)",wiki:"Acheron mammoth",avg:38018,drops:[["Mammoth tusk",1],["Dragon longsword",3/128],["Off-hand dragon longsword",3/128],["Huge plated rune salvage",6/128],["Large plated rune salvage",8/128]]},
+  {n:"Edimmu",lvl:90,weak:"Slash (melee)",masters:["Duradel","Kuradal","Morvran","Laniakea"],loc:"Edimmu resource dungeon, Prifddinas (92 Dung)",wiki:"Edimmu",avg:26057,drops:[["Blood necklace shard",1/512]]},
+  {n:"Kal'gerion demon",lvl:1,weak:"Magic",masters:["Kuradal","Morvran","Laniakea","Mandrith","The Raptor"],loc:"Kal'gerion resource dungeon · Demonic Ruins",wiki:"Kal'gerion demon",avg:21241,drops:[["Uncut onyx",1/256]]},
+  {n:"Adamant dragon",lvl:1,weak:"Air (magic)",masters:["Kuradal","Morvran","Laniakea","The Raptor"],loc:"Brimhaven Dungeon · Dragonkin Lair",wiki:"Adamant dragon",avg:19875,drops:[["Draconic visage",1/5000],["Dragon full helm",1/5000],["Dragon platelegs",1/512],["Dragon plateskirt",1/512]]},
+  {n:"Onyx dragon",lvl:98,weak:"Arrows (ranged)",masters:["Kuradal","Morvran","Laniakea","Mandrith","The Raptor"],loc:"Gemstone cavern · Wilderness",wiki:"Onyx dragon",avg:19069,drops:[["Gemstone helm",1/850],["Gemstone greaves",1/850],["Onyx",1/1024],["Draconic visage",1/1024]]},
+  {n:"Ripper demon",lvl:96,weak:"Earth (magic)",masters:["Kuradal","Morvran","Laniakea","Mandrith","The Raptor"],loc:"Ripper Demon cave · Wilderness",wiki:"Ripper demon",avg:17700,drops:[["Ripper claw",1/256],["Off-hand ripper claw",1/256]]},
+  {n:"Soulgazer",lvl:99,weak:"Arrows (ranged)",masters:["Kuradal","Morvran","Laniakea","Mandrith"],loc:"Stalker dungeon · Wilderness",wiki:"Soulgazer",avg:7403,drops:[["Dragon mace",3/128],["Uncut ruby",10/128,4],["Hexhunter bow",1/1500000]]},
+  {n:"Airut",lvl:92,weak:"No weakness",masters:["Duradel","Kuradal","Morvran","Laniakea"],loc:"Mazcab · Piscatoris · Kuradal's Dungeon",wiki:"Airut",avg:null,drops:[["Sirenic scale",1/400],["Razorback gauntlets",1/256]]},
+  {n:"Nechryael",lvl:80,weak:"Crush (melee)",masters:["Sumona","Duradel","Kuradal","Morvran"],loc:"Slayer Tower · Chaos Tunnels",wiki:"Nechryael",avg:1692,drops:[["Tiny plated rune salvage",1/128],["Death rune",8/128,10],["Fellstalk seed",3/128]]},
+  {n:"Abyssal demon",lvl:85,weak:"Slash (melee)",masters:["Sumona","Duradel","Kuradal","Morvran","Laniakea","Mandrith","The Raptor"],loc:"Slayer Tower · Kuradal's Dungeon · Wilderness",wiki:"Abyssal demon",avg:null,drops:[["Abyssal whip",null],["Abyssal wand",null],["Abyssal orb",null]]}
+];
+const slayerExp=new Set();
+function weakClass(w){const s=w.toLowerCase();if(s.includes("magic")||s.includes("air")||s.includes("earth")||s.includes("water")||s.includes("fire"))return "wk-mage";if(s.includes("arrow")||s.includes("ranged")||s.includes("bolt"))return "wk-range";if(s.includes("stab")||s.includes("slash")||s.includes("crush")||s.includes("melee"))return "wk-melee";return "wk-none";}
+function slayerRow(mon){
+  let ev=0,best=null;
+  const drops=mon.drops.map(d=>{const name=d[0],prob=d[1],q=d[2]||1;const it=priceByName(name);const val=it?it.high:null;const each=val!=null?val*q:null;
+    if(val!=null&&prob)ev+=prob*val*q;
+    if(each!=null&&(!best||each>best.each))best={name,each};
+    return {name,prob,q,val,each,missing:!it};});
+  return {mon,ev,best,drops};
+}
+function renderSlayer(){
+  const rows=SLAYER.map(slayerRow).sort((a,b)=>(b.mon.avg||b.ev||0)-(a.mon.avg||a.ev||0));
+  document.getElementById("slayerNote").innerHTML=`<img class="tski" src="${IMG('Slayer-icon.png')}" onerror="this.style.display='none'" alt="">Profitable <b>slayer monsters</b> · weakness · slayer level · assigning masters · drops priced live from the GE · <span class="mut">gp/kill is the wiki average (reference); rare EV is live. Click a monster for its drops &amp; wiki link.</span>`;
+  const body=rows.map(r=>{
+    const m=r.mon, exp=slayerExp.has(m.n);
+    const bestStr=r.best?`${r.best.name} · ${gp(r.best.each)}`:"—";
+    let row=`<tr class="slrow" data-mon="${m.n}">
+      <td class="l"><span class="chev ${exp?'open':''}">▸</span></td>
+      <td class="l skname"><img class="tski" src="${IMG('Slayer-icon.png')}" onerror="this.style.display='none'" alt="">${m.n}</td>
+      <td class="mono">${m.lvl}</td>
+      <td class="l"><span class="${weakClass(m.weak)}">${m.weak}</span></td>
+      <td class="l mut">${m.masters.join(", ")}</td>
+      <td class="l mut">${m.loc}</td>
+      <td class="l">${bestStr}</td>
+      <td class="mono ${r.ev>0?'pos':'mut'}">${r.ev>0?'+'+abbr(r.ev):'—'}</td>
+      <td class="mono">${m.avg!=null?abbr(m.avg):'—'}</td>
+    </tr>`;
+    if(exp){
+      const dl=r.drops.map(d=>`<div class="drow"><span>${d.name}${d.q>1?' ×'+d.q:''} ${d.prob?`<span class="mut">(${d.prob>=1?'always':'1/'+Math.round(1/d.prob)})</span>`:'<span class="mut">(rate n/a)</span>'}</span><b class="${d.each!=null?'':'mut'}">${d.each!=null?gp(d.each):'—'}</b></div>`).join("");
+      row+=`<tr class="slexp"><td colspan="9"><div class="slexpbox">
+        <div class="droplist">${dl}</div>
+        <div class="sllinks"><a href="${WIKI(m.wiki)}" target="_blank" rel="noopener">Wiki page ↗</a> · <a href="${WIKI(m.wiki)}#Locations" target="_blank" rel="noopener">Location / map ↗</a>${m.avg!=null?` · <span class="mut">wiki avg ${gp(m.avg)} gp/kill</span>`:''}</div>
+      </div></td></tr>`;
+    }
+    return row;
+  }).join("");
+  document.getElementById("slayerTableWrap").innerHTML=`<table class="traintbl"><thead><tr>
+      <th class="l"></th><th class="l">Monster</th><th>Slayer</th><th class="l">Weakness</th><th class="l">Masters</th><th class="l">Location</th><th class="l">Best drop (live)</th><th>Rare EV/kill</th><th>gp/kill</th>
+    </tr></thead><tbody>${body}</tbody></table>`;
+  document.getElementById("slayerTableWrap").querySelectorAll(".slrow").forEach(tr=>tr.onclick=()=>{const n=tr.dataset.mon;if(slayerExp.has(n))slayerExp.delete(n);else slayerExp.add(n);renderSlayer();});
 }
 
 /* ---------- price alerts ---------- */
