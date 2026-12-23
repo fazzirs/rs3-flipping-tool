@@ -270,6 +270,14 @@
   .sellbox{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;padding:12px 16px}
   .sellbox label{display:flex;flex-direction:column;gap:3px;font-size:9.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:600}
   .sellbox input{width:120px}
+  .histrow td{background:var(--rowAlt);padding:0!important}
+  .histbox{padding:8px 16px}
+  .histh{font-size:9.5px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);font-weight:700;margin-bottom:4px}
+  .histline{display:flex;justify-content:space-between;gap:16px;font-size:12.5px;color:var(--soft);padding:3px 0;border-top:1px solid rgba(255,255,255,.03)}
+  .histline b{font-family:var(--mono)}
+  .histp{font-family:var(--mono);font-weight:600;display:inline-flex;align-items:center;gap:8px}
+  .histdel{background:none;border:none;color:var(--muted);cursor:pointer;font-size:12px;padding:0 2px}
+  .histdel:hover{color:var(--red)}
   #tradeTable .del,#alertTable .del{background:none;border:none;color:var(--muted);cursor:pointer;font-size:15px;transition:color .12s}
   #tradeTable .del:hover,#alertTable .del:hover{color:var(--red)}
   .badge2{display:inline-block;background:var(--red);color:#1a1005;border-radius:var(--rsm);font-size:10px;font-weight:700;padding:1px 6px;margin-left:5px}
@@ -1365,6 +1373,13 @@ function renderTrades(){
         <button class="btn2 tbtn" data-act="closesell" data-id="${t.id}">Done</button>
       </div></td></tr>`;
     }
+    if((t.sells||[]).length){
+      const hist=t.sells.map((s,si)=>{
+        const taxEach=sellTax(s.price), prof=(s.price-taxEach)*s.qty - t.buy*s.qty;
+        return `<div class="histline"><span>Sold <b>${gp(s.qty)}</b> @ ${gp(s.price)} gp <span class="mut">(−${abbr(taxEach*s.qty)} tax)</span></span><span class="histp ${prof>=0?'pos':'neg'}">${prof>=0?'+':''}${abbr(prof)}<button class="histdel" data-act="delsell" data-id="${t.id}" data-si="${si}" title="Remove this sale">✕</button></span></div>`;
+      }).join("");
+      row+=`<tr class="histrow"><td colspan="8"><div class="histbox"><div class="histh">Sales history</div>${hist}</div></td></tr>`;
+    }
     return row;
   }).join("");
 
@@ -1390,6 +1405,7 @@ document.getElementById("tradeRows").addEventListener("click",e=>{
   else if(act==="sellform"){if(tradeSellOpen.has(id))tradeSellOpen.delete(id);else tradeSellOpen.add(id);}
   else if(act==="closesell"){tradeSellOpen.delete(id);}
   else if(act==="sold"){t.status="sold";tradeSellOpen.delete(id);}
+  else if(act==="delsell"){const si=+b.dataset.si;t.sells.splice(si,1);if(t.status==="sold")t.status="partial";if(!t.sells.length&&t.status==="partial")t.status="selling";}
   else if(act==="addsell"){
     const price=+document.querySelector('.sellP[data-id="'+id+'"]').value||0;
     const qty=+document.querySelector('.sellQ[data-id="'+id+'"]').value||0;
