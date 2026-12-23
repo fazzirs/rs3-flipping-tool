@@ -1574,61 +1574,102 @@ function renderDump(){
   document.getElementById("dumpTableWrap").querySelectorAll(".alchrow").forEach(tr=>tr.onclick=()=>openDetail(+tr.dataset.id));
 }
 
-/* ---------- Slayer monsters (curated; data from the RuneScape Wiki, drops priced live) ---------- */
-// drop = [GE item name, probability (null if unknown), quantity?]
-const SLAYER=[
-  {n:"Rune dragon",lvl:1,weak:"No weakness",masters:["Morvran","Laniakea","The Raptor"],loc:"Mount Firewake, Kethsi",wiki:"Rune dragon",avg:70472,drops:[["Steadfast scale",1/768],["Draconic visage",1/512],["Glaiven wing-tip",1/768],["Ragefire gland",1/768],["Dragon longsword",4/128]]},
-  {n:"Acheron mammoth",lvl:96,weak:"Stab (melee)",masters:["Kuradal","Morvran","Laniakea","Mandrith","The Raptor"],loc:"Mammoth Iceberg · Frozen Waste Plateau (Wild)",wiki:"Acheron mammoth",avg:38018,drops:[["Mammoth tusk",1],["Dragon longsword",3/128],["Off-hand dragon longsword",3/128],["Huge plated rune salvage",6/128],["Large plated rune salvage",8/128]]},
-  {n:"Edimmu",lvl:90,weak:"Slash (melee)",masters:["Duradel","Kuradal","Morvran","Laniakea"],loc:"Edimmu resource dungeon, Prifddinas (92 Dung)",wiki:"Edimmu",avg:26057,drops:[["Blood necklace shard",1/512]]},
-  {n:"Kal'gerion demon",lvl:1,weak:"Magic",masters:["Kuradal","Morvran","Laniakea","Mandrith","The Raptor"],loc:"Kal'gerion resource dungeon · Demonic Ruins",wiki:"Kal'gerion demon",avg:21241,drops:[["Uncut onyx",1/256]]},
-  {n:"Adamant dragon",lvl:1,weak:"Air (magic)",masters:["Kuradal","Morvran","Laniakea","The Raptor"],loc:"Brimhaven Dungeon · Dragonkin Lair",wiki:"Adamant dragon",avg:19875,drops:[["Draconic visage",1/5000],["Dragon full helm",1/5000],["Dragon platelegs",1/512],["Dragon plateskirt",1/512]]},
-  {n:"Onyx dragon",lvl:98,weak:"Arrows (ranged)",masters:["Kuradal","Morvran","Laniakea","Mandrith","The Raptor"],loc:"Gemstone cavern · Wilderness",wiki:"Onyx dragon",avg:19069,drops:[["Gemstone helm",1/850],["Gemstone greaves",1/850],["Onyx",1/1024],["Draconic visage",1/1024]]},
-  {n:"Ripper demon",lvl:96,weak:"Earth (magic)",masters:["Kuradal","Morvran","Laniakea","Mandrith","The Raptor"],loc:"Ripper Demon cave · Wilderness",wiki:"Ripper demon",avg:17700,drops:[["Ripper claw",1/256],["Off-hand ripper claw",1/256]]},
-  {n:"Soulgazer",lvl:99,weak:"Arrows (ranged)",masters:["Kuradal","Morvran","Laniakea","Mandrith"],loc:"Stalker dungeon · Wilderness",wiki:"Soulgazer",avg:7403,drops:[["Dragon mace",3/128],["Uncut ruby",10/128,4],["Hexhunter bow",1/1500000]]},
-  {n:"Airut",lvl:92,weak:"No weakness",masters:["Duradel","Kuradal","Morvran","Laniakea"],loc:"Mazcab · Piscatoris · Kuradal's Dungeon",wiki:"Airut",avg:null,drops:[["Sirenic scale",1/400],["Razorback gauntlets",1/256]]},
-  {n:"Nechryael",lvl:80,weak:"Crush (melee)",masters:["Sumona","Duradel","Kuradal","Morvran"],loc:"Slayer Tower · Chaos Tunnels",wiki:"Nechryael",avg:1692,drops:[["Tiny plated rune salvage",1/128],["Death rune",8/128,10],["Fellstalk seed",3/128]]},
-  {n:"Abyssal demon",lvl:85,weak:"Slash (melee)",masters:["Sumona","Duradel","Kuradal","Morvran","Laniakea","Mandrith","The Raptor"],loc:"Slayer Tower · Kuradal's Dungeon · Wilderness",wiki:"Abyssal demon",avg:null,drops:[["Abyssal whip",null],["Abyssal wand",null],["Abyssal orb",null]]}
-];
-const slayerExp=new Set();
-function weakClass(w){const s=w.toLowerCase();if(s.includes("magic")||s.includes("air")||s.includes("earth")||s.includes("water")||s.includes("fire"))return "wk-mage";if(s.includes("arrow")||s.includes("ranged")||s.includes("bolt"))return "wk-range";if(s.includes("stab")||s.includes("slash")||s.includes("crush")||s.includes("melee"))return "wk-melee";return "wk-none";}
-function slayerRow(mon){
-  let ev=0,best=null;
-  const drops=mon.drops.map(d=>{const name=d[0],prob=d[1],q=d[2]||1;const it=priceByName(name);const val=it?it.high:null;const each=val!=null?val*q:null;
-    if(val!=null&&prob)ev+=prob*val*q;
-    if(each!=null&&(!best||each>best.each))best={name,each};
-    return {name,prob,q,val,each,missing:!it};});
-  return {mon,ev,best,drops};
+/* ---------- Slayer monsters (ALL, data fetched live from the RuneScape Wiki, drops priced live) ---------- */
+const SLAYER_RAW=["Aberrant spectre","Abyssal beast","Abyssal demon","Abyssal lord","Abyssal savage","Acheron mammoth","Airut","Aquanite","Banshee","Basilisk","Bloodveld","Brine rat","Brutish dinosaur","Camel Warrior","Capsarius","Cave bug","Cave crawler","Cave horror","Cave slime","Cockatrice","Corrupted dust devil","Corrupted kalphite guardian","Corrupted kalphite marauder","Corrupted lizard","Corrupted scarab","Corrupted scorpion","Corrupted worker","Crawling hand","Crocodile akh","Dark beast","Desert lizard","Desert strykewyrm","Dragonstone dragon","Dust devil","Edimmu","Elite Profane Scabarite","Feral Dinosaur","Fetid zombie","Fever spider","Fungal mage","Ganodermic beast","Gargoyle","Gelatinous abomination","Grifolapine","Grifolaroo","Harpie Bug Swarm","Hydrix dragon","Ice strykewyrm","Infernal Mage","Jelly","Jungle strykewyrm","Killerwatt","Kurask","Lava strykewyrm","Lizard","Mogre","Molanisk","Monstrous cave crawler","Mutated bloodveld","Mutated jadinko guard","Mutated jadinko male","Mutated zygomite","Nechryael","Night spider","Onyx dragon","Profane Scabarite","Pyrefiend","Ravenous ghoul","Ripper Demon","Ripper dinosaur","Rock slug","'Rum'-pumped crab","Salawa akh","Sanguine crawler","Scarab akh","Seeker","Skeletal Wyvern","Soulgazer","Spiritual mage","Spiritual ranger","Spiritual warrior","Terror dog","Turoth","Venomous dinosaur","Wall beast","Warped terrorbird","Warped tortoise","Waterfiend","Wyvern","Rune dragon","Adamant dragon","Kal'gerion demon","Mutated jadinko baby"];
+// slayer category -> assigning masters (RS3; common categories, best-effort)
+const CAT_MASTERS={
+  "Abyssal demons":"Sumona, Duradel, Kuradal, Morvran, Laniakea, Mandrith","Demons":"Kuradal, Morvran, Laniakea, Mandrith","Dust devils":"Sumona, Duradel, Kuradal, Morvran","Nechryael":"Sumona, Duradel, Kuradal, Morvran","Gargoyles":"Chaeldar, Sumona, Duradel, Kuradal","Dark beasts":"Kuradal, Morvran, Laniakea","Dragons":"Duradel, Kuradal, Morvran, Laniakea","Aberrant spectres":"Chaeldar, Sumona, Duradel, Kuradal","Bloodveld":"Vannaka, Chaeldar, Sumona, Duradel, Kuradal","Kurask":"Chaeldar, Sumona, Duradel, Kuradal","Strykewyrms":"Kuradal, Morvran, Laniakea","Airut":"Duradel, Kuradal, Morvran, Laniakea","Mammoths":"Kuradal, Morvran, Laniakea, Mandrith","Ripper demons":"Kuradal, Morvran, Laniakea, Mandrith","Soulgazers":"Kuradal, Morvran, Laniakea, Mandrith","Edimmu":"Duradel, Kuradal, Morvran, Laniakea","Spiritual creatures":"Chaeldar, Sumona, Duradel, Kuradal, Morvran","Ganodermic creatures":"Duradel, Kuradal, Morvran","Jadinkos":"Sumona, Duradel, Kuradal","Turoth":"Vannaka, Chaeldar, Sumona, Duradel","Wyverns":"Chaeldar, Sumona, Duradel, Kuradal","Basilisks":"Vannaka, Chaeldar, Sumona","Cave crawlers":"Turael, Mazchna, Vannaka","Crawling hands":"Turael, Mazchna","Banshees":"Turael, Mazchna, Vannaka","Cockatrice":"Turael, Mazchna, Vannaka","Dinosaurs":"Laniakea","Scabarites":"Duradel, Kuradal, Morvran","Akhs":"—"
+};
+const MOB={},slayerExp=new Set(); let mobQueue=[],mobActive=0,mobObs=null,mobDirty=null;
+function weakClass(w){const s=(w||"").toLowerCase();if(s.includes("magic")||s.includes("air")||s.includes("earth")||s.includes("water")||s.includes("fire"))return "wk-mage";if(s.includes("arrow")||s.includes("ranged")||s.includes("bolt"))return "wk-range";if(s.includes("stab")||s.includes("slash")||s.includes("crush")||s.includes("melee"))return "wk-melee";return "wk-none";}
+function rarityProb(r){r=(r||"").toLowerCase().replace(/,/g,"").replace(/~/g,"").trim();if(!r)return null;if(r.includes("always"))return 1;let m=r.match(/([0-9.]+)\s*\/\s*([0-9.]+)/);if(m)return (+m[1])/(+m[2]);m=r.match(/1\/([0-9.]+)/);if(m)return 1/(+m[1]);if(r.includes("very rare"))return 1/512;if(r.includes("rare"))return 1/128;if(r.includes("uncommon"))return 1/32;if(r.includes("common"))return 1/8;return null;}
+function qtyAvg(q){q=(""+(q||"1")).replace(/,/g,"").split(/;|\(/)[0].trim();let m=q.match(/([0-9.]+)\s*[-–]\s*([0-9.]+)/);if(m)return (+m[1]+ +m[2])/2;m=q.match(/([0-9.]+)/);return m?+m[1]:1;}
+function parseMon(wt){
+  const g=re=>{const m=wt.match(re);return m?m[1].trim():null;};
+  const lvl=g(/\|\s*slaylvl\s*=\s*([0-9]+)/i);
+  const weak=g(/\|\s*weakness\s*=\s*([^\n|]+)/i);
+  const catRaw=g(/\|\s*slayercat\s*=\s*([^\n|]+)/i);
+  const cat=catRaw?catRaw.split(",")[0].trim():null;
+  const drops=[]; const re=/\{\{DropsLine\s*\|([^}]*)\}\}/g; let m;
+  while((m=re.exec(wt))){
+    const o={}; m[1].split("|").forEach(p=>{const i=p.indexOf("=");if(i>0)o[p.slice(0,i).trim().toLowerCase()]=p.slice(i+1).trim();});
+    if(!o.name)continue;
+    drops.push({name:o.name.replace(/\[\[|\]\]/g,"").split("|")[0].trim(),q:qtyAvg(o.quantity),prob:rarityProb(o.rarity),rarity:(o.rarity||"").replace(/,/g,"")});
+  }
+  return {lvl:lvl?+lvl:null,weak:weak||"Unknown",cat,drops};
 }
+function mobCalc(name){
+  const d=MOB[name]; if(!d||d.err)return d;
+  let ev=0,best=null;
+  d.priced=d.drops.map(x=>{
+    let price=null;
+    if(x.name==="Coins")price=1;
+    else{const it=priceByName(x.name);price=it?it.high:null;}
+    const each=price!=null?Math.round(price*x.q):null;
+    if(price!=null&&x.prob!=null)ev+=x.prob*price*x.q;
+    if(each!=null&&x.prob!=null&&(!best||each>best.each))best={name:x.name,each};
+    return Object.assign({},x,{price,each});
+  });
+  d.ev=Math.round(ev); d.best=best; d.masters=d.cat&&CAT_MASTERS[d.cat]?CAT_MASTERS[d.cat]:(d.cat?("via "+d.cat):"—");
+  return d;
+}
+async function fetchMon(name){
+  try{
+    const r=await getJSON("https://runescape.wiki/api.php?action=parse&page="+encodeURIComponent(name.replace(/ /g,"_"))+"&prop=wikitext&format=json&formatversion=2&origin=*");
+    const wt=(r.parse&&r.parse.wikitext)||""; MOB[name]=parseMon(wt); mobCalc(name);
+  }catch(e){ MOB[name]={err:true}; }
+  scheduleSlayerRender();
+}
+function pumpMob(){while(mobActive<3&&mobQueue.length){const n=mobQueue.shift();mobActive++;fetchMon(n).finally(()=>{mobActive--;pumpMob();});}}
+function scheduleSlayerRender(){ if(mobDirty)return; mobDirty=setTimeout(()=>{mobDirty=null; if(!document.getElementById("viewSlayer").hidden)renderSlayer();},180); }
+let slayerSort="profit";
 function renderSlayer(){
-  const rows=SLAYER.map(slayerRow).sort((a,b)=>(b.mon.avg||b.ev||0)-(a.mon.avg||a.ev||0));
-  document.getElementById("slayerNote").innerHTML=`<img class="tski" src="${IMG('Slayer-icon.png')}" onerror="this.style.display='none'" alt="">Profitable <b>slayer monsters</b> · weakness · slayer level · assigning masters · drops priced live from the GE · <span class="mut">gp/kill is the wiki average (reference); rare EV is live. Click a monster for its drops &amp; wiki link.</span>`;
-  const body=rows.map(r=>{
-    const m=r.mon, exp=slayerExp.has(m.n);
-    const bestStr=r.best?`${r.best.name} · ${gp(r.best.each)}`:"—";
-    let row=`<tr class="slrow" data-mon="${m.n}">
+  document.getElementById("slayerNote").innerHTML=`<img class="tski" src="${IMG('Slayer-icon.png')}" onerror="this.style.display='none'" alt="">All <b>slayer monsters</b> (${SLAYER_RAW.length}) · slayer level · weakness · assigning masters (by category) · <b>full drop table priced live from the GE</b> · profit/kill = Σ drop rate × live value. <span class="mut">Loads from the wiki as you scroll. Click a monster for its full drops + map.</span> <button class="btn2" id="slSort" style="padding:4px 10px;font-size:12px">Sort: ${slayerSort==="profit"?"Profit":"Name"}</button>`;
+  let names=SLAYER_RAW.slice();
+  if(slayerSort==="profit")names.sort((a,b)=>((MOB[b]&&MOB[b].ev)||-1)-((MOB[a]&&MOB[a].ev)||-1));
+  else names.sort();
+  const body=names.map(name=>{
+    const d=MOB[name], exp=slayerExp.has(name);
+    const loaded=d&&!d.err;
+    const bestStr=loaded&&d.best?`${d.best.name} · ${gp(d.best.each)}`:(d&&d.err?'<span class="mut">n/a</span>':'<span class="skel" style="width:90px"></span>');
+    const cell=v=>loaded?v:(d&&d.err?'<span class="mut">—</span>':'<span class="skel" style="width:34px"></span>');
+    let row=`<tr class="slrow" data-mon="${name.replace(/"/g,'&quot;')}">
       <td class="l"><span class="chev ${exp?'open':''}">▸</span></td>
-      <td class="l skname"><img class="tski" src="${IMG('Slayer-icon.png')}" onerror="this.style.display='none'" alt="">${m.n}</td>
-      <td class="mono">${m.lvl}</td>
-      <td class="l"><span class="${weakClass(m.weak)}">${m.weak}</span></td>
-      <td class="l mut">${m.masters.join(", ")}</td>
-      <td class="l mut">${m.loc}</td>
+      <td class="l skname"><img class="tski" src="${IMG('Slayer-icon.png')}" onerror="this.style.display='none'" alt="">${name}</td>
+      <td class="mono">${cell(loaded?(d.lvl||'—'):'')}</td>
+      <td class="l">${loaded?`<span class="${weakClass(d.weak)}">${d.weak}</span>`:cell('')}</td>
+      <td class="l mut">${loaded?(d.masters||'—'):cell('')}</td>
       <td class="l">${bestStr}</td>
-      <td class="mono ${r.ev>0?'pos':'mut'}">${r.ev>0?'+'+abbr(r.ev):'—'}</td>
-      <td class="mono">${m.avg!=null?abbr(m.avg):'—'}</td>
+      <td class="mono ${loaded&&d.ev>0?'pos':'mut'}">${loaded?(d.ev>0?'+'+abbr(d.ev):'—'):cell('')}</td>
     </tr>`;
-    if(exp){
-      const dl=r.drops.map(d=>`<div class="drow"><span>${d.name}${d.q>1?' ×'+d.q:''} ${d.prob?`<span class="mut">(${d.prob>=1?'always':'1/'+Math.round(1/d.prob)})</span>`:'<span class="mut">(rate n/a)</span>'}</span><b class="${d.each!=null?'':'mut'}">${d.each!=null?gp(d.each):'—'}</b></div>`).join("");
-      row+=`<tr class="slexp"><td colspan="9"><div class="slexpbox">
-        <div class="droplist">${dl}</div>
-        <div class="sllinks"><a href="${WIKI(m.wiki)}" target="_blank" rel="noopener">Wiki page ↗</a> · <a href="${WIKI(m.wiki)}#Locations" target="_blank" rel="noopener">Location / map ↗</a>${m.avg!=null?` · <span class="mut">wiki avg ${gp(m.avg)} gp/kill</span>`:''}</div>
+    if(exp&&loaded){
+      const dl=(d.priced||[]).slice().sort((a,b)=>(b.each||0)-(a.each||0)).map(x=>`<div class="drow"><span>${x.name}${x.q>1?' ×'+Math.round(x.q):''} <span class="mut">(${x.prob!=null?(x.prob>=1?'always':'1/'+Math.round(1/x.prob)):x.rarity||'?'})</span></span><b class="${x.each!=null?'':'mut'}">${x.each!=null?gp(x.each):'—'}</b></div>`).join("");
+      row+=`<tr class="slexp"><td colspan="7"><div class="slexpbox">
+        <div class="slmeta mut">Slayer category: <b>${d.cat||'—'}</b> · ${d.drops.length} drops · profit/kill ${d.ev>0?'+'+gp(d.ev):'—'} (Σ rate × live value)</div>
+        <div class="droplist">${dl||'<span class="mut">No drop data.</span>'}</div>
+        <div class="sllinks"><a href="${WIKI(name)}" target="_blank" rel="noopener">Wiki page ↗</a> · <a href="${WIKI(name)}#Locations" target="_blank" rel="noopener">Location / map ↗</a></div>
       </div></td></tr>`;
+    } else if(exp){
+      row+=`<tr class="slexp"><td colspan="7"><div class="slexpbox mut">Loading drops…</div></td></tr>`;
     }
     return row;
   }).join("");
   document.getElementById("slayerTableWrap").innerHTML=`<table class="traintbl"><thead><tr>
-      <th class="l"></th><th class="l">Monster</th><th>Slayer</th><th class="l">Weakness</th><th class="l">Masters</th><th class="l">Location</th><th class="l">Best drop (live)</th><th>Rare EV/kill</th><th>gp/kill</th>
+      <th class="l"></th><th class="l">Monster</th><th>Slayer</th><th class="l">Weakness</th><th class="l">Masters</th><th class="l">Best drop (live)</th><th>Profit / kill</th>
     </tr></thead><tbody>${body}</tbody></table>`;
-  document.getElementById("slayerTableWrap").querySelectorAll(".slrow").forEach(tr=>tr.onclick=()=>{const n=tr.dataset.mon;if(slayerExp.has(n))slayerExp.delete(n);else slayerExp.add(n);renderSlayer();});
+  const sb=document.getElementById("slSort"); if(sb)sb.onclick=()=>{slayerSort=slayerSort==="profit"?"name":"profit";renderSlayer();};
+  document.getElementById("slayerTableWrap").querySelectorAll(".slrow").forEach(tr=>tr.onclick=()=>{
+    const n=tr.dataset.mon.replace(/&quot;/g,'"');
+    if(slayerExp.has(n))slayerExp.delete(n); else {slayerExp.add(n); if(!MOB[n]&&!mobQueue.includes(n)){mobQueue.unshift(n);pumpMob();}}
+    renderSlayer();
+  });
+  observeMobs();
+}
+function observeMobs(){
+  if(!("IntersectionObserver" in window)){SLAYER_RAW.forEach(n=>{if(!MOB[n]&&!mobQueue.includes(n))mobQueue.push(n);});pumpMob();return;}
+  if(mobObs)mobObs.disconnect();
+  mobObs=new IntersectionObserver(ents=>{ents.forEach(e=>{if(!e.isIntersecting)return;const n=e.target.dataset.mon.replace(/&quot;/g,'"');if(!MOB[n]&&!mobQueue.includes(n)){mobQueue.push(n);pumpMob();}});},{rootMargin:"200px"});
+  document.querySelectorAll(".slrow").forEach(tr=>{const n=tr.dataset.mon.replace(/&quot;/g,'"');if(!MOB[n])mobObs.observe(tr);});
 }
 
 /* ---------- price alerts ---------- */
