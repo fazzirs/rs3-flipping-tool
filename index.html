@@ -11,6 +11,8 @@
 <link rel="dns-prefetch" href="https://runescape.wiki">
 <link rel="preconnect" href="https://prices.runescape.wiki">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script defer src="/_vercel/insights/script.js"></script>
+<script defer src="/_vercel/speed-insights/script.js"></script>
 <style>
   :root{
     /* Grand Exchange: warm stone + a single gold accent, used sparingly */
@@ -728,7 +730,7 @@ function sparkSvg(pts){
 }
 function drawSpark(id){document.querySelectorAll('.spark[data-spark="'+id+'"]').forEach(el=>{el.innerHTML=sparkSvg(SPARK[id]);});}
 async function fetchSpark(id){
-  try{const r=await getJSON(API+"/timeseries?id="+id+"&lookback=7d");
+  try{const r=await getJSON(tsURL(id,"7d"));
     const arr=Array.isArray(r)?r:(r.data||[]);
     SPARK[id]=arr.map(d=>d.avgHighPrice).filter(v=>v!=null);
   }catch(e){SPARK[id]=[];}
@@ -813,6 +815,8 @@ const ago=t=>{
 };
 
 async function getJSON(u){const r=await fetch(u,{headers:{Accept:"application/json"}});if(!r.ok)throw new Error(u+" -> "+r.status);return r.json();}
+// price history via a cached Vercel function when deployed; direct to the wiki when run locally
+const tsURL=(id,lb)=> (location.protocol==="file:"||location.hostname==="localhost") ? API+"/timeseries?id="+id+"&lookback="+lb : "/api/ts?id="+id+"&lookback="+lb;
 
 async function loadStatic(){
   const [map,vol]=await Promise.all([getJSON(API+"/mapping"),getJSON(API+"/volumes")]);
@@ -2060,7 +2064,7 @@ const RANGE_CFG={
 
 async function fetchSeries(id,lookback){
   if(DET.series[lookback])return DET.series[lookback];
-  const r=await getJSON(API+"/timeseries?id="+id+"&lookback="+lookback);
+  const r=await getJSON(tsURL(id,lookback));
   const arr=Array.isArray(r)?r:(r.data||[]);
   const pts=arr
     .filter(d=>d.avgHighPrice!=null||d.avgLowPrice!=null)
