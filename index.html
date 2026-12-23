@@ -2117,38 +2117,80 @@ function renderRecipes(){
   document.getElementById("recipeTableWrap").querySelectorAll(".alchrow").forEach(tr=>tr.onclick=()=>openDetail(+tr.dataset.id));
 }
 
-/* ---------- Dump alerts (biggest fallers / buy-the-dip) ---------- */
-function renderDump(){
-  let list=items.filter(it=>it.change24h!=null&&it.change24h<=-3&&it.volume>=100&&it.low>0)
-    .sort((a,b)=>a.change24h-b.change24h).slice(0,100);
-  if(!list.length){
-    document.getElementById("dumpNote").innerHTML=`<b>Dump alerts</b> · biggest 24h price drops (buy-the-dip candidates).`;
-    document.getElementById("dumpTableWrap").innerHTML=`<div class="empty">No sharp drops detected yet. 24h change builds up as the tool runs across a couple of days. You can also set per-item drop alerts in the Alerts tab.</div>`;
-    return;
+/* ---------- Dump alerts (real sell-off detection) ----------
+   A genuine dump = the instasell price fell below its own recent baseline AND
+   instasell volume spiked (people actively offloading). We shortlist the
+   actively-traded items (so a rebound is realistic), then pull each one's 24h
+   timeseries to measure both signals from live data. */
+const DUMP_MED=a=>{if(!a.length)return 0;const s=[...a].sort((x,y)=>x-y);return s[Math.floor(s.length/2)];};
+let DUMP_CACHE={t:0,rows:null};
+async function scanDumps(cands){
+  const pool=5; let i=0; const out=[];
+  async function worker(){
+    while(i<cands.length){
+      const it=cands[i++];
+      try{
+        const r=await getJSON(tsURL(it.id,"24h"));
+        const arr=Array.isArray(r)?r:(r.data||[]);
+        const pts=arr.filter(d=>d.avgLowPrice!=null).map(d=>({p:d.avgLowPrice,sv:d.lowPriceVolume||0}));
+        if(pts.length<8)continue;
+        const nRec=Math.max(2,Math.round(pts.length*0.12));           // most recent ~12% of the window ("now")
+        const recent=pts.slice(-nRec), base=pts.slice(0,pts.length-nRec);
+        const basePrice=DUMP_MED(base.map(x=>x.p));                    // typical price before the drop
+        const recPrice=DUMP_MED(recent.map(x=>x.p));                   // price right now
+        if(!basePrice||!recPrice)continue;
+        const dropPct=(recPrice-basePrice)/basePrice*100;
+        const baseSell=DUMP_MED(base.map(x=>x.sv))||1;
+        const recSell=DUMP_MED(recent.map(x=>x.sv));
+        const spike=recSell/baseSell;                                 // how much heavier the selling is now
+        if(dropPct<=-4 && spike>=1.8){                                // real sell-off: fell >=4% on >=1.8x sells
+          out.push({it,dropPct,spike,basePrice:Math.round(basePrice),recPrice:Math.round(recPrice),score:Math.abs(dropPct)*Math.min(spike,6)});
+        }
+      }catch(e){}
+    }
   }
-  document.getElementById("dumpNote").innerHTML=`<b>Dump alerts</b> · items that got <b>sold off</b> (24h price drop) · rebound = profit if it climbs back to its pre-dump price (after 2% tax) · live GE prices.`;
-  document.getElementById("dumpTableWrap").innerHTML=`<table class="traintbl rtbl"><thead><tr>
-      <th class="l">#</th><th class="l">Item</th><th class="l">Now</th><th>Drop</th><th>Volume</th><th>Rebound</th><th>Each</th><th class="l">Liquidity</th><th>Traded</th>
+  await Promise.all(Array.from({length:pool},worker));
+  out.sort((a,b)=>b.score-a.score);
+  return out;
+}
+function dumpTable(rows){
+  return `<table class="traintbl rtbl"><thead><tr>
+      <th class="l">#</th><th class="l">Item</th><th class="l">Now</th><th>Drop</th><th>Sell pressure</th><th>Rebound</th><th>Each</th><th class="l">Liquidity</th><th>Traded</th>
     </tr></thead><tbody>`+
-    list.map((it,i)=>{
-      const cur=it.low, drop=it.change24h;
-      const usual=drop<0?cur/(1+drop/100):cur;
+    rows.map((d,i)=>{
+      const it=d.it, cur=it.low||d.recPrice, usual=d.basePrice;
       const eachR=Math.round(usual*0.98-cur);
       const limit=it.limit||0, total=eachR*(limit>0?limit:1000);
       const liq=liqLabel(it.volume), buyT=(limit>0&&it.volume>0)?limit/(it.volume/24):null;
       return `<tr class="alchrow" data-id="${it.id}">
         <td class="l mut mono">${i+1}</td>
         <td class="l"><div class="rc-name"><img class="rc-ico" src="${IMG(it.icon)}" onerror="this.style.visibility='hidden'" alt=""><div><a class="dc-name" style="color:${nameColor(it.name)}">${it.name}</a><div class="dc-sub neg">▾ Sell-off</div></div></div></td>
-        <td class="l mono"><span class="neg">▼</span> ${gp(cur)}<span class="gp">gp</span><div class="liqsub">usually ${gp(Math.round(usual))}</div></td>
-        <td class="mono neg"><b>▼${Math.abs(drop).toFixed(1)}%</b></td>
-        <td class="mono mut">${abbr(it.volume)}</td>
+        <td class="l mono"><span class="neg">▼</span> ${gp(cur)}<span class="gp">gp</span><div class="liqsub">usually ${gp(usual)}</div></td>
+        <td class="mono neg"><b>▼${Math.abs(d.dropPct).toFixed(1)}%</b></td>
+        <td class="mono"><b class="neg">${d.spike.toFixed(1)}×</b><div class="profsub">sells vs normal</div></td>
         <td class="mono"><b class="${total>=0?'pos':'neg'}">${total>=0?'+':''}${abbr(total)}</b><div class="profsub">if it recovers</div></td>
         <td class="mono ${eachR>=0?'pos':'neg'}">${eachR>=0?'+':''}${gp(eachR)}</td>
         <td class="l">${liqBars()}<span class="${liq.c}" style="font-weight:600">${liq.t}</span><div class="liqsub">buy ~${fmtFill(buyT)}</div></td>
         <td class="mono mut"><span class="tdot"></span>${ago(it.last)}</td>
       </tr>`;
     }).join("")+`</tbody></table>`;
-  document.getElementById("dumpTableWrap").querySelectorAll(".alchrow").forEach(tr=>tr.onclick=()=>openDetail(+tr.dataset.id));
+}
+async function renderDump(force){
+  const note=document.getElementById("dumpNote"), wrap=document.getElementById("dumpTableWrap");
+  note.innerHTML=`<b>Dump alerts</b> · items being <b>actively sold off</b> (price below its recent baseline <i>and</i> a spike in instasells) · rebound = profit if it climbs back after 2% tax · live GE data.`;
+  // fresh cache (<5 min) → reuse
+  if(!force && DUMP_CACHE.rows && Date.now()-DUMP_CACHE.t<300000){
+    wrap.innerHTML=DUMP_CACHE.rows.length?dumpTable(DUMP_CACHE.rows):`<div class="empty">No active sell-offs right now. Prices and volume look normal across the liquid items. Check back later or set per-item drop alerts in the Alerts tab.</div>`;
+    wrap.querySelectorAll(".alchrow").forEach(tr=>tr.onclick=()=>openDetail(+tr.dataset.id));
+    return;
+  }
+  // stage 1: shortlist actively-traded items (rebound has to be tradeable)
+  const cands=items.filter(it=>it.volume>=10000&&it.low>=50).sort((a,b)=>b.volume-a.volume).slice(0,45);
+  wrap.innerHTML=`<div class="empty">Scanning live price history for active sell-offs… <span id="dumpProg" class="mut"></span></div>`;
+  const rows=await scanDumps(cands);
+  DUMP_CACHE={t:Date.now(),rows};
+  wrap.innerHTML=rows.length?dumpTable(rows):`<div class="empty">No active sell-offs right now. Prices and volume look normal across the liquid items. Check back later or set per-item drop alerts in the Alerts tab.</div>`;
+  wrap.querySelectorAll(".alchrow").forEach(tr=>tr.onclick=()=>openDetail(+tr.dataset.id));
 }
 
 /* ---------- Slayer monsters (ALL, data fetched live from the RuneScape Wiki, drops priced live) ---------- */
