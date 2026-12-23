@@ -254,6 +254,8 @@
   input,select{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:var(--rsm);padding:8px 10px;font-size:13.5px;outline:none;font-family:var(--ui)}
   input:focus,select:focus{border-color:var(--gold)}
   input[type=search]{min-width:210px}
+  .tname{display:flex;align-items:center;gap:9px}
+  .t-ic{width:24px;height:24px;object-fit:contain;flex:none}
   .stbadge{display:inline-block;font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;border:1px solid transparent}
   .st-buying{color:#d8a24a;background:rgba(216,162,74,.12);border-color:rgba(216,162,74,.3)}
   .st-bought{color:#6fa8d6;background:rgba(111,168,214,.12);border-color:rgba(111,168,214,.3)}
@@ -1307,7 +1309,8 @@ document.getElementById("tradeform").addEventListener("submit",e=>{
   const qty=+document.getElementById("tQty").value||0;
   const buy=+document.getElementById("tBuy").value||0;
   if(!item||qty<1)return;
-  TRADES.unshift({id:Date.now()+Math.random(),item,qty,buy,status:"buying",sells:[],ts:Date.now()});
+  const matched=items.find(x=>x.name.toLowerCase()===item.toLowerCase());
+  TRADES.unshift({id:Date.now()+Math.random(),item:matched?matched.name:item,icon:matched?matched.icon:item+".png",qty,buy,status:"buying",sells:[],ts:Date.now()});
   saveTrades();
   document.getElementById("tBuy").value="";document.getElementById("tQty").value="1";document.getElementById("tItem").value="";
   renderTrades();
@@ -1334,7 +1337,7 @@ function renderTrades(){
     }
     actions+=`<button class="del" data-act="del" data-id="${t.id}" title="Delete">✕</button>`;
     let row=`<tr>
-      <td class="l">${t.item}</td>
+      <td class="l tname"><img class="t-ic" src="${IMG((live&&live.icon)||t.icon||t.item+'.png')}" onerror="this.style.visibility='hidden'" alt="">${t.item}</td>
       <td class="mono">${gp(t.qty)}</td>
       <td class="mono">${gp(t.buy)}</td>
       <td class="mono">${abbr(c.invested)}</td>
