@@ -256,7 +256,12 @@
   input,select{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:var(--rsm);padding:8px 10px;font-size:13.5px;outline:none;font-family:var(--ui)}
   input:focus,select:focus{border-color:var(--gold)}
   input[type=search]{min-width:210px}
+  .bookbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:14px 22px 0;max-width:1340px;margin:0 auto;width:100%}
+  .bookbar .tbl{font-size:10px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);font-weight:700}
+  .bookbar select{min-width:150px;font-weight:600}
   .tname{display:flex;align-items:center;gap:9px}
+  .tn-name{font-weight:600}
+  .t-part{color:#c9a0e0}
   .t-ic{width:24px;height:24px;object-fit:contain;flex:none}
   .stbadge{display:inline-block;font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;border:1px solid transparent}
   .st-buying{color:#d8a24a;background:rgba(216,162,74,.12);border-color:rgba(216,162,74,.3)}
@@ -579,6 +584,14 @@
 </div><!-- /viewFinder -->
 
 <div id="viewTrades" hidden>
+  <div class="bookbar">
+    <span class="tbl">Portfolio</span>
+    <select id="bookSel"></select>
+    <button type="button" class="btn2 tbtn" id="bookNew">＋ New</button>
+    <button type="button" class="btn2 tbtn" id="bookRename">Rename</button>
+    <button type="button" class="btn2 tbtn" id="bookReset">↺ Reset</button>
+    <button type="button" class="btn2 tbtn" id="bookDel">🗑 Delete</button>
+  </div>
   <div class="summary" id="summary"></div>
   <form class="tradeform" id="tradeform" autocomplete="off">
     <label>Item<input id="tItem" list="itemNames" placeholder="e.g. Blue partyhat" required></label>
@@ -1083,7 +1096,7 @@ document.getElementById("gearMenu").addEventListener("click",e=>{
 buildSettingsMenu();applyColumns();
 
 /* ---------- backup: export / import all saved data ---------- */
-const BACKUP_KEYS=["rs3flip_fav","rs3flip_presets","rs3flip_trades","rs3flip_alerts","rs3flip_settings","rs3flip_view","rs3flip_snaps","rs3flip_mob","rs3flip_holdings","rs3flip_theme"];
+const BACKUP_KEYS=["rs3flip_fav","rs3flip_presets","rs3flip_trades","rs3flip_books","rs3flip_alerts","rs3flip_settings","rs3flip_view","rs3flip_snaps","rs3flip_mob","rs3flip_holdings","rs3flip_theme"];
 document.getElementById("exportBtn").addEventListener("click",e=>{
   e.stopPropagation();
   const data={}; BACKUP_KEYS.forEach(k=>{const v=localStorage.getItem(k); if(v!=null)data[k]=v;});
@@ -1295,14 +1308,45 @@ function showView(v){
 }
 
 /* ---------- trade journal ---------- */
-let TRADES=JSON.parse(localStorage.getItem("rs3flip_trades")||"[]");
-// migrate old {item,qty,buy,sell} records + ensure fields
-TRADES.forEach(t=>{
+/* multiple named portfolios (books) */
+function loadBooks(){
+  let b=null; try{b=JSON.parse(localStorage.getItem("rs3flip_books")||"null");}catch(e){}
+  if(!b||!b.data||!b.current||!b.data[b.current]){
+    let old=[]; try{old=JSON.parse(localStorage.getItem("rs3flip_trades")||"[]");}catch(e){}
+    b={current:"Main",data:{Main:old}};
+  }
+  return b;
+}
+function migrateTrades(arr){arr.forEach(t=>{
   if(!t.id)t.id=t.ts||Date.now()+Math.random();
   if(!t.status){ if(t.sell!=null){t.status="sold";t.sells=[{qty:t.qty,price:t.sell}];} else t.status="bought"; }
   if(!t.sells)t.sells=[];
+});}
+let BOOKS=loadBooks();
+let TRADES=BOOKS.data[BOOKS.current];
+migrateTrades(TRADES);
+function saveTrades(){BOOKS.data[BOOKS.current]=TRADES;try{localStorage.setItem("rs3flip_books",JSON.stringify(BOOKS));}catch(e){}}
+function switchBook(name){ if(!BOOKS.data[name])return; saveTrades(); BOOKS.current=name; TRADES=BOOKS.data[name]; migrateTrades(TRADES); tradeSellOpen.clear(); saveTrades(); renderTrades(); }
+document.getElementById("bookSel").addEventListener("change",e=>switchBook(e.target.value));
+document.getElementById("bookNew").addEventListener("click",()=>{
+  const n=(prompt("Name this portfolio:")||"").trim(); if(!n)return;
+  if(BOOKS.data[n]){alert("A portfolio with that name already exists.");switchBook(n);return;}
+  BOOKS.data[n]=[]; BOOKS.current=n; TRADES=BOOKS.data[n]; saveTrades(); renderTrades();
 });
-function saveTrades(){localStorage.setItem("rs3flip_trades",JSON.stringify(TRADES));}
+document.getElementById("bookRename").addEventListener("click",()=>{
+  const n=(prompt("Rename portfolio:",BOOKS.current)||"").trim(); if(!n||n===BOOKS.current)return;
+  if(BOOKS.data[n]){alert("That name is taken.");return;}
+  BOOKS.data[n]=BOOKS.data[BOOKS.current]; delete BOOKS.data[BOOKS.current]; BOOKS.current=n; saveTrades(); renderTrades();
+});
+document.getElementById("bookReset").addEventListener("click",()=>{
+  if(!confirm('Reset "'+BOOKS.current+'"? This clears all its trades and profit.'))return;
+  TRADES.length=0; saveTrades(); renderTrades();
+});
+document.getElementById("bookDel").addEventListener("click",()=>{
+  if(Object.keys(BOOKS.data).length<=1){alert("You need at least one portfolio. Use Reset to clear this one instead.");return;}
+  if(!confirm('Delete portfolio "'+BOOKS.current+'" and all its trades?'))return;
+  delete BOOKS.data[BOOKS.current]; BOOKS.current=Object.keys(BOOKS.data)[0]; TRADES=BOOKS.data[BOOKS.current]; migrateTrades(TRADES); saveTrades(); renderTrades();
+});
 const sellTax=p=>p>=50?Math.floor(p*0.02):0;
 function tradeCalc(t){
   const invested=t.buy*t.qty;
@@ -1337,6 +1381,8 @@ document.getElementById("tLive").addEventListener("click",()=>{
 function findTrade(id){return TRADES.find(t=>String(t.id)===String(id));}
 
 function renderTrades(){
+  const bs=document.getElementById("bookSel");
+  if(bs)bs.innerHTML=Object.keys(BOOKS.data).map(n=>`<option ${n===BOOKS.current?'selected':''}>${n.replace(/</g,'&lt;')}</option>`).join("");
   document.getElementById("tradeEmpty").style.display=TRADES.length?"none":"block";
   document.getElementById("tradeRows").innerHTML=TRADES.map(t=>{
     const c=tradeCalc(t);
@@ -1353,13 +1399,14 @@ function renderTrades(){
       actions=`<button class="btn2 tbtn" data-act="sellform" data-id="${t.id}">＋ Record sale</button>`+(c.soldQty>0?`<button class="btn tbtn" data-act="sold" data-id="${t.id}">✓ Mark sold</button>`:"");
     }
     actions+=`<button class="del" data-act="del" data-id="${t.id}" title="Delete">✕</button>`;
+    const soldCls=(c.soldQty>=t.qty&&t.qty>0)?'pos':(c.soldQty>0?'t-part':'mut');
     let row=`<tr>
-      <td class="l tname"><img class="t-ic" src="${IMG((live&&live.icon)||t.icon||t.item+'.png')}" onerror="this.style.visibility='hidden'" alt="">${t.item}</td>
+      <td class="l tname"><img class="t-ic" src="${IMG((live&&live.icon)||t.icon||t.item+'.png')}" onerror="this.style.visibility='hidden'" alt=""><span class="tn-name" style="color:${nameColor(t.item)}">${t.item}</span></td>
       <td class="mono">${gp(t.qty)}</td>
-      <td class="mono">${gp(t.buy)}</td>
-      <td class="mono">${abbr(c.invested)}</td>
+      <td class="mono price">${gp(t.buy)}</td>
+      <td class="mono" style="color:var(--gold)">${abbr(c.invested)}</td>
       <td class="l"><span class="stbadge ${statusCls}">${STATUS_LABEL[t.status]}</span></td>
-      <td class="mono mut">${soldStr}</td>
+      <td class="mono ${soldCls}">${soldStr}</td>
       <td class="mono">${profitStr}</td>
       <td class="l"><div class="tacts">${actions}</div></td>
     </tr>`;
@@ -1399,7 +1446,7 @@ document.getElementById("tradeRows").addEventListener("click",e=>{
   const b=e.target.closest("[data-act]"); if(!b)return;
   const id=b.dataset.id, t=findTrade(id); if(!t)return;
   const act=b.dataset.act;
-  if(act==="del"){TRADES=TRADES.filter(x=>String(x.id)!==String(id));}
+  if(act==="del"){const ix=TRADES.findIndex(x=>String(x.id)===String(id));if(ix>=0)TRADES.splice(ix,1);}
   else if(act==="bought"){t.status="bought";}
   else if(act==="startsell"){t.status="selling";tradeSellOpen.add(id);}
   else if(act==="sellform"){if(tradeSellOpen.has(id))tradeSellOpen.delete(id);else tradeSellOpen.add(id);}
