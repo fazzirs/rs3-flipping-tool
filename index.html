@@ -254,6 +254,16 @@
   input,select{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:var(--rsm);padding:8px 10px;font-size:13.5px;outline:none;font-family:var(--ui)}
   input:focus,select:focus{border-color:var(--gold)}
   input[type=search]{min-width:210px}
+  .stbadge{display:inline-block;font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;border:1px solid transparent}
+  .st-buying{color:#d8a24a;background:rgba(216,162,74,.12);border-color:rgba(216,162,74,.3)}
+  .st-bought{color:#6fa8d6;background:rgba(111,168,214,.12);border-color:rgba(111,168,214,.3)}
+  .st-sold{color:var(--green);background:rgba(86,197,133,.12);border-color:var(--greenLine)}
+  .tacts{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .tbtn{padding:5px 10px;font-size:12px}
+  .sellrow td{background:var(--rowAlt);padding:0!important}
+  .sellbox{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;padding:12px 16px}
+  .sellbox label{display:flex;flex-direction:column;gap:3px;font-size:9.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:600}
+  .sellbox input{width:120px}
   #tradeTable .del,#alertTable .del{background:none;border:none;color:var(--muted);cursor:pointer;font-size:15px;transition:color .12s}
   #tradeTable .del:hover,#alertTable .del:hover{color:var(--red)}
   .badge2{display:inline-block;background:var(--red);color:#1a1005;border-radius:var(--rsm);font-size:10px;font-weight:700;padding:1px 6px;margin-left:5px}
@@ -558,23 +568,22 @@
   <div class="summary" id="summary"></div>
   <form class="tradeform" id="tradeform" autocomplete="off">
     <label>Item<input id="tItem" list="itemNames" placeholder="e.g. Blue partyhat" required></label>
-    <label>Quantity<input id="tQty" type="number" min="1" value="1" style="width:90px" required></label>
-    <label>Buy price (each)<input id="tBuy" type="number" min="0" placeholder="bought at" style="width:130px" required></label>
-    <label>Sell price (each)<input id="tSell" type="number" min="0" placeholder="sold for" style="width:130px" required></label>
-    <button type="button" id="tLive" class="btn2" title="Fill buy/sell from current live prices">Use live</button>
-    <button type="submit" class="btn">Add trade</button>
+    <label>Quantity<input id="tQty" type="number" min="1" value="1" style="width:100px" required></label>
+    <label>Buy price (each)<input id="tBuy" type="number" min="0" placeholder="paid each" style="width:140px" required></label>
+    <button type="button" id="tLive" class="btn2" title="Fill buy price from current instasell">Use live</button>
+    <button type="submit" class="btn">Add buy</button>
   </form>
   <datalist id="itemNames"></datalist>
+  <div class="count mut" style="padding-top:0">Add a buy order, mark it <b>Bought</b> when it fills, then <b>Sell</b> (partial sells allowed) and <b>Sold</b> when done. Tax (2%) is auto-deducted on sales.</div>
   <div class="wrap">
     <table id="tradeTable">
       <thead><tr>
-        <th class="l">Item</th><th>Qty</th><th>Buy each</th><th>Sell each</th>
-        <th>Invested</th><th>Tax 2%</th><th>Profit</th><th>ROI %</th><th>Date</th><th></th>
+        <th class="l">Item</th><th>Qty</th><th>Buy each</th><th>Invested</th><th class="l">Status</th><th>Sold</th><th>Profit</th><th class="l">Actions</th>
       </tr></thead>
       <tbody id="tradeRows"></tbody>
     </table>
   </div>
-  <div class="count" id="tradeEmpty" style="display:none">No trades logged yet. Add your first flip above.</div>
+  <div class="count" id="tradeEmpty" style="display:none">No trades yet. Add a buy above to start tracking.</div>
   <div style="padding:10px 22px"><button class="btn2" id="exportCsv">⬇ Export to CSV</button></div>
 </div>
 
@@ -1271,81 +1280,118 @@ function showView(v){
 
 /* ---------- trade journal ---------- */
 let TRADES=JSON.parse(localStorage.getItem("rs3flip_trades")||"[]");
+// migrate old {item,qty,buy,sell} records + ensure fields
+TRADES.forEach(t=>{
+  if(!t.id)t.id=t.ts||Date.now()+Math.random();
+  if(!t.status){ if(t.sell!=null){t.status="sold";t.sells=[{qty:t.qty,price:t.sell}];} else t.status="bought"; }
+  if(!t.sells)t.sells=[];
+});
 function saveTrades(){localStorage.setItem("rs3flip_trades",JSON.stringify(TRADES));}
-
+const sellTax=p=>p>=50?Math.floor(p*0.02):0;
 function tradeCalc(t){
   const invested=t.buy*t.qty;
-  const revenue=t.sell*t.qty;
-  const tax=(t.sell>=50?Math.floor(t.sell*0.02):0)*t.qty;
-  const profit=revenue-invested-tax;
-  const roi=invested>0?profit/invested*100:0;
-  return {invested,revenue,tax,profit,roi};
+  let soldQty=0,revenue=0,taxTot=0;
+  (t.sells||[]).forEach(s=>{soldQty+=s.qty;taxTot+=sellTax(s.price)*s.qty;revenue+=(s.price-sellTax(s.price))*s.qty;});
+  const remaining=t.qty-soldQty;
+  const costOfSold=t.buy*soldQty;
+  const realized=revenue-costOfSold;
+  const roi=costOfSold>0?realized/costOfSold*100:0;
+  return {invested,soldQty,remaining,revenue,taxTot,realized,roi};
 }
+const STATUS_LABEL={buying:"Buying",bought:"Bought",sold:"Sold"};
+const tradeSellOpen=new Set();
 
 document.getElementById("tradeform").addEventListener("submit",e=>{
   e.preventDefault();
   const item=document.getElementById("tItem").value.trim();
   const qty=+document.getElementById("tQty").value||0;
   const buy=+document.getElementById("tBuy").value||0;
-  const sell=+document.getElementById("tSell").value||0;
   if(!item||qty<1)return;
-  TRADES.unshift({item,qty,buy,sell,ts:Date.now()});
+  TRADES.unshift({id:Date.now()+Math.random(),item,qty,buy,status:"buying",sells:[],ts:Date.now()});
   saveTrades();
-  document.getElementById("tBuy").value="";document.getElementById("tSell").value="";
-  document.getElementById("tQty").value="1";document.getElementById("tItem").value="";
+  document.getElementById("tBuy").value="";document.getElementById("tQty").value="1";document.getElementById("tItem").value="";
   renderTrades();
 });
-
 document.getElementById("tLive").addEventListener("click",()=>{
-  const name=document.getElementById("tItem").value.trim().toLowerCase();
-  if(!name)return;
+  const name=document.getElementById("tItem").value.trim().toLowerCase(); if(!name)return;
   const it=items.find(x=>x.name.toLowerCase()===name)||items.find(x=>x.name.toLowerCase().includes(name));
-  if(it){document.getElementById("tBuy").value=it.low;document.getElementById("tSell").value=it.high;
-    document.getElementById("tItem").value=it.name;}
+  if(it){document.getElementById("tBuy").value=it.low;document.getElementById("tItem").value=it.name;}
 });
+function findTrade(id){return TRADES.find(t=>String(t.id)===String(id));}
 
 function renderTrades(){
-  const tb=document.getElementById("tradeRows");
   document.getElementById("tradeEmpty").style.display=TRADES.length?"none":"block";
-  tb.innerHTML=TRADES.map((t,i)=>{
+  document.getElementById("tradeRows").innerHTML=TRADES.map(t=>{
     const c=tradeCalc(t);
-    const d=new Date(t.ts);
-    return `<tr>
+    const live=items.find(x=>x.name.toLowerCase()===t.item.toLowerCase());
+    const statusCls=t.status==="sold"?"st-sold":t.status==="bought"?"st-bought":"st-buying";
+    const soldStr=c.soldQty>0?`${gp(c.soldQty)}/${gp(t.qty)}`:'—';
+    const profitStr=c.soldQty>0?`<b class="${c.realized>=0?'pos':'neg'}">${c.realized>=0?'+':''}${abbr(c.realized)}</b> <span class="mut">(${c.roi>=0?'+':''}${c.roi.toFixed(1)}%)</span>`:'<span class="mut">—</span>';
+    let actions="";
+    if(t.status==="buying")actions=`<button class="btn2 tbtn" data-act="bought" data-id="${t.id}">✓ Mark bought</button>`;
+    else if(t.status==="bought"){
+      actions=`<button class="btn2 tbtn" data-act="sellform" data-id="${t.id}">Sell</button>`+(c.soldQty>0?`<button class="btn2 tbtn" data-act="sold" data-id="${t.id}">✓ Mark sold</button>`:"");
+    }
+    actions+=`<button class="del" data-act="del" data-id="${t.id}" title="Delete">✕</button>`;
+    let row=`<tr>
       <td class="l">${t.item}</td>
       <td class="mono">${gp(t.qty)}</td>
       <td class="mono">${gp(t.buy)}</td>
-      <td class="mono">${gp(t.sell)}</td>
       <td class="mono">${abbr(c.invested)}</td>
-      <td class="mono mut">${c.tax?'-'+abbr(c.tax):'0'}</td>
-      <td><span class="pill ${c.profit>=0?'g':'r'}">${c.profit>=0?'+':''}${abbr(c.profit)}</span></td>
-      <td><span class="pill ${c.roi>=0?'g':'r'}">${c.roi>=0?'+':''}${c.roi.toFixed(1)}%</span></td>
-      <td class="mono mut">${(d.getMonth()+1)+'/'+d.getDate()+' '+d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</td>
-      <td><button class="del" data-i="${i}" title="Delete">✕</button></td>
+      <td class="l"><span class="stbadge ${statusCls}">${STATUS_LABEL[t.status]}</span></td>
+      <td class="mono mut">${soldStr}</td>
+      <td class="mono">${profitStr}</td>
+      <td class="l"><div class="tacts">${actions}</div></td>
     </tr>`;
+    if(tradeSellOpen.has(String(t.id))&&t.status==="bought"){
+      const sellsList=(t.sells||[]).map(s=>`${gp(s.qty)} @ ${gp(s.price)}`).join(" · ");
+      row+=`<tr class="sellrow"><td colspan="8"><div class="sellbox">
+        <span class="mut">Sell ${t.item} (${gp(c.remaining)} left)${sellsList?` · sold so far: ${sellsList}`:''}</span>
+        <label>Sell price each<input type="number" min="0" class="sellP" data-id="${t.id}" placeholder="sold for" value="${live?live.high:''}"></label>
+        <label>Quantity<input type="number" min="1" class="sellQ" data-id="${t.id}" value="${c.remaining}"></label>
+        <button class="btn tbtn" data-act="addsell" data-id="${t.id}">Add sale</button>
+        <button class="btn2 tbtn" data-act="closesell" data-id="${t.id}">Done</button>
+      </div></td></tr>`;
+    }
+    return row;
   }).join("");
 
-  let tProfit=0,tInvested=0,best=null;
-  for(const t of TRADES){const c=tradeCalc(t);tProfit+=c.profit;tInvested+=c.invested;if(!best||c.profit>tradeCalc(best).profit)best=t;}
+  // summary — realized profit on top
+  let realizedTot=0,openInvested=0,realizedCount=0;
+  TRADES.forEach(t=>{const c=tradeCalc(t);realizedTot+=c.realized;if(t.status==="sold")realizedCount++;if(t.status!=="sold")openInvested+=t.buy*c.remaining;});
   const sc=(k,v,cls)=>`<div class="scard"><div class="k">${k}</div><div class="v ${cls||''}">${v}</div></div>`;
   document.getElementById("summary").innerHTML=
-    sc("Total profit",(tProfit>=0?'+':'')+abbr(tProfit)+" gp",tProfit>=0?"g":"r")+
-    sc("Total invested",abbr(tInvested)+" gp")+
-    sc("Trades logged",TRADES.length)+
-    sc("Best flip",best?abbr(tradeCalc(best).profit)+" gp":"—","g")+
-    sc("Avg ROI",TRADES.length?((TRADES.reduce((s,t)=>s+tradeCalc(t).roi,0)/TRADES.length).toFixed(1)+"%"):"—");
+    sc("Realized profit",(realizedTot>=0?'+':'')+abbr(realizedTot)+" gp",realizedTot>=0?"g":"r")+
+    sc("Open position cost",abbr(openInvested)+" gp")+
+    sc("Open trades",TRADES.filter(t=>t.status!=="sold").length)+
+    sc("Completed",realizedCount)+
+    sc("Total trades",TRADES.length);
 }
 
 document.getElementById("tradeRows").addEventListener("click",e=>{
-  const b=e.target.closest(".del");if(!b)return;
-  TRADES.splice(+b.dataset.i,1);saveTrades();renderTrades();
+  const b=e.target.closest("[data-act]"); if(!b)return;
+  const id=b.dataset.id, t=findTrade(id); if(!t)return;
+  const act=b.dataset.act;
+  if(act==="del"){TRADES=TRADES.filter(x=>String(x.id)!==String(id));}
+  else if(act==="bought"){t.status="bought";}
+  else if(act==="sellform"){if(tradeSellOpen.has(id))tradeSellOpen.delete(id);else tradeSellOpen.add(id);}
+  else if(act==="closesell"){tradeSellOpen.delete(id);}
+  else if(act==="sold"){t.status="sold";tradeSellOpen.delete(id);}
+  else if(act==="addsell"){
+    const price=+document.querySelector('.sellP[data-id="'+id+'"]').value||0;
+    const qty=+document.querySelector('.sellQ[data-id="'+id+'"]').value||0;
+    const c=tradeCalc(t);
+    if(price>0&&qty>0){ t.sells.push({qty:Math.min(qty,c.remaining),price}); const c2=tradeCalc(t); if(c2.remaining<=0){t.status="sold";tradeSellOpen.delete(id);} }
+  }
+  saveTrades();renderTrades();
 });
 
 /* ---------- CSV export ---------- */
 document.getElementById("exportCsv").addEventListener("click",()=>{
   if(!TRADES.length){alert("No trades to export yet.");return;}
-  const head=["Item","Quantity","Buy each","Sell each","Invested","Tax","Profit","ROI %","Date"];
+  const head=["Item","Quantity","Buy each","Invested","Status","Sold qty","Revenue (after tax)","Tax","Realized profit","ROI %","Date"];
   const rows=TRADES.map(t=>{const c=tradeCalc(t);const d=new Date(t.ts);
-    return [t.item,t.qty,t.buy,t.sell,c.invested,c.tax,c.profit,c.roi.toFixed(1),d.toLocaleString()];});
+    return [t.item,t.qty,t.buy,c.invested,t.status,c.soldQty,Math.round(c.revenue),c.taxTot,Math.round(c.realized),c.roi.toFixed(1),d.toLocaleString()];});
   const csv=[head,...rows].map(r=>r.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(",")).join("\n");
   const url=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
   const a=document.createElement("a");a.href=url;a.download="rs3-flips.csv";a.click();URL.revokeObjectURL(url);
@@ -2156,6 +2202,12 @@ function toggleFav(id){
   const b=document.getElementById("favBtn"); if(b)b.textContent=FAV.has(id)?"★ Favorited":"☆ Favorite";
   render();
 }
+function addToTrades(id){
+  const m=MAP[id]||{}, it=items.find(x=>x.id===id); showView("trades");
+  const ti=document.getElementById("tItem"); if(ti)ti.value=m.name||"";
+  const tb=document.getElementById("tBuy"); if(tb&&it)tb.value=it.low;
+  const tq=document.getElementById("tQty"); if(tq)tq.focus();
+}
 function alertFor(id){
   const m=MAP[id]||{}; showView("alerts");
   const ai=document.getElementById("aItem"); if(ai)ai.value=m.name||"";
@@ -2192,6 +2244,7 @@ async function openDetail(id){
       <button class="backbtn" onclick="closeDetail()">← All items</button>
       <div class="dactions">
         <button class="btn2" id="favBtn" onclick="toggleFav(${id})">${FAV.has(id)?"★ Favorited":"☆ Favorite"}</button>
+        <button class="btn2" onclick="addToTrades(${id})">＋ Add to trades</button>
         <button class="btn2" onclick="alertFor(${id})">🔔 Set alert</button>
         <a class="wikilink" href="${WIKI(name)}" target="_blank" rel="noopener">Wiki ↗</a>
       </div>
