@@ -263,6 +263,25 @@
   .tn-name{font-weight:600}
   .t-part{color:#c9a0e0}
   .listline{font-size:11px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
+  /* themed modal */
+  .modalov{position:fixed;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;z-index:200;animation:fade .12s ease}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  .modalbox{background:var(--panel);border:1px solid var(--lineGold);border-radius:var(--r);padding:20px 22px;width:370px;max-width:92vw;box-shadow:var(--shadow);animation:pop .14s ease}
+  @keyframes pop{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+  .modalt{font-family:var(--display);font-size:18px;color:var(--gold);font-weight:600;margin-bottom:4px}
+  .modaln{font-size:12.5px;color:var(--muted);margin-bottom:12px}
+  .modalf{display:flex;flex-direction:column;gap:12px}
+  .mlabel{display:flex;flex-direction:column;gap:5px;font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:600}
+  .minput{background:var(--bg2);border:1px solid var(--line);color:var(--text);border-radius:var(--rsm);padding:9px 11px;font-size:14px;outline:none;font-family:var(--ui);font-variant-numeric:tabular-nums}
+  .minput:focus{border-color:var(--gold)}
+  .modalbtns{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+  /* themed autocomplete */
+  .acwrap{position:relative}
+  .acmenu{position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--panel);border:1px solid var(--line);border-radius:var(--rsm);box-shadow:var(--shadow);z-index:60;max-height:260px;overflow:auto;display:none}
+  .acmenu.open{display:block}
+  .acopt{display:flex;align-items:center;gap:9px;padding:8px 11px;font-size:13.5px;color:var(--soft);cursor:pointer;white-space:nowrap}
+  .acopt:hover,.acopt.sel{background:var(--rowHover);color:var(--text)}
+  .acopt img{width:20px;height:20px;object-fit:contain;flex:none}
   .t-ic{width:24px;height:24px;object-fit:contain;flex:none}
   .stbadge{display:inline-block;font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;border:1px solid transparent}
   .st-buying{color:#d8a24a;background:rgba(216,162,74,.12);border-color:rgba(216,162,74,.3)}
@@ -598,7 +617,7 @@
     <label>Item<input id="tItem" list="itemNames" placeholder="e.g. Blue partyhat" required></label>
     <label>Quantity<input id="tQty" type="number" min="1" value="1" style="width:100px" required></label>
     <label>Buy price (each)<input id="tBuy" type="number" min="0" placeholder="paid each" style="width:140px" required></label>
-    <button type="button" id="tLive" class="btn2" title="Fill buy price from current instasell">Use live</button>
+    <button type="button" id="tLive" class="btn2" title="Fill buy price from current instasell"><span class="pulse"></span>Use live</button>
     <button type="submit" class="btn">Add buy</button>
   </form>
   <datalist id="itemNames"></datalist>
@@ -660,7 +679,7 @@
     <label>Item<input id="pfItem" list="itemNames" placeholder="e.g. Blue partyhat" required></label>
     <label>Quantity<input id="pfQty" type="number" min="1" value="1" style="width:90px" required></label>
     <label>Buy price (each)<input id="pfBuy" type="number" min="0" placeholder="paid each" style="width:130px" required></label>
-    <button type="button" id="pfLive" class="btn2" title="Fill buy price from current instasell">Use live</button>
+    <button type="button" id="pfLive" class="btn2" title="Fill buy price from current instasell"><span class="pulse"></span>Use live</button>
     <button type="submit" class="btn">Add holding</button>
   </form>
   <div class="wrap">
@@ -1432,52 +1451,79 @@ function renderTrades(){
     sc("Total trades",TRADES.length);
 }
 
-document.getElementById("tradeRows").addEventListener("click",e=>{
+/* themed modal with multiple fields shown at once; resolves to {key:value} or null */
+function openModal(title,fields,note){
+  return new Promise(resolve=>{
+    const ov=document.createElement("div"); ov.className="modalov";
+    ov.innerHTML=`<div class="modalbox" role="dialog">
+      <div class="modalt">${title}</div>
+      ${note?`<div class="modaln">${note}</div>`:''}
+      <div class="modalf">${fields.map(f=>`<label class="mlabel">${f.label}<input class="minput" data-k="${f.key}" type="${f.type||'text'}" ${f.min!=null?`min="${f.min}"`:''} value="${f.value!=null?String(f.value).replace(/"/g,'&quot;'):''}" placeholder="${f.placeholder||''}"></label>`).join("")}</div>
+      <div class="modalbtns"><button class="btn2" data-m="cancel">Cancel</button><button class="btn" data-m="ok">Save</button></div>
+    </div>`;
+    document.body.appendChild(ov);
+    const inputs=ov.querySelectorAll(".minput");
+    if(inputs[0]){inputs[0].focus();inputs[0].select&&inputs[0].select();}
+    const vals=()=>{const o={};inputs.forEach(inp=>o[inp.dataset.k]=inp.value);return o;};
+    function close(v){ov.remove();document.removeEventListener("keydown",key);resolve(v);}
+    function key(e){if(e.key==="Escape")close(null);else if(e.key==="Enter")close(vals());}
+    document.addEventListener("keydown",key);
+    ov.addEventListener("click",e=>{ if(e.target===ov)return close(null); const m=e.target.closest("[data-m]"); if(!m)return; close(m.dataset.m==="ok"?vals():null); });
+  });
+}
+document.getElementById("tradeRows").addEventListener("click",async e=>{
   const b=e.target.closest("[data-act]"); if(!b)return;
   const id=b.dataset.id, t=findTrade(id); if(!t)return;
   const act=b.dataset.act;
   const live=items.find(x=>x.name.toLowerCase()===t.item.toLowerCase());
   if(act==="del"){const ix=TRADES.findIndex(x=>String(x.id)===String(id));if(ix>=0)TRADES.splice(ix,1);}
   else if(act==="bought"){t.status="bought";}
-  else if(act==="sell"){ // list the remaining at a price
+  else if(act==="sell"){
     const c=tradeCalc(t);
-    let p=prompt(`List ${gp(c.remaining)} ${t.item} for sale at what price each?`, live?live.high:(t.sellPrice||""));
-    p=+p; if(!p||p<=0)return; t.sellPrice=p; t.status="selling";
+    const v=await openModal("Sell "+t.item,[{key:"price",label:"List price each (gp)",value:live?live.high:(t.sellPrice||""),type:"number",min:1}],`Listing ${gp(c.remaining)} for sale.`);
+    if(!v||!(+v.price>0))return; t.sellPrice=+v.price; t.status="selling";
   }
   else if(act==="reprice"){
     const c=tradeCalc(t);
-    let p=prompt(`New sell price for the remaining ${gp(c.remaining)} ${t.item}?`, t.sellPrice||(live?live.high:""));
-    p=+p; if(!p||p<=0)return; t.sellPrice=p;
+    const v=await openModal("Reprice "+t.item,[{key:"price",label:"New sell price each (gp)",value:t.sellPrice||(live?live.high:""),type:"number",min:1}],`Remaining ${gp(c.remaining)}.`);
+    if(!v||!(+v.price>0))return; t.sellPrice=+v.price;
   }
-  else if(act==="fill"){ // some of the listed order filled at the listed price
-    const c=tradeCalc(t); const price=t.sellPrice||(live?live.high:0);
-    let q=prompt(`How many of the ${gp(c.remaining)} sold at ${gp(price)} gp each?`, c.remaining);
-    q=Math.min(+q||0,c.remaining); if(q<=0||price<=0)return;
-    t.sells.push({qty:q,price});
-    const c2=tradeCalc(t);
-    if(c2.remaining>0){ // ask the price for the rest; keep it listed
-      let np=prompt(`${gp(q)} sold. Sell the remaining ${gp(c2.remaining)} at what price each?`, t.sellPrice);
-      np=+np; if(np>0)t.sellPrice=np;
-      t.status="partial";
-    } else t.status="partial"; // fully filled — click Mark sold to close
+  else if(act==="fill"){
+    const c=tradeCalc(t), price=t.sellPrice||(live?live.high:0);
+    const v=await openModal("Record a fill — "+t.item,[
+      {key:"qty",label:`Quantity sold (of ${gp(c.remaining)}) at ${gp(price)} gp each`,value:c.remaining,type:"number",min:1},
+      {key:"next",label:"New price for whatever's left (optional)",value:t.sellPrice,type:"number",min:1}
+    ]);
+    if(!v)return; const q=Math.min(+v.qty||0,c.remaining); if(q<=0||price<=0)return;
+    t.sells.push({qty:q,price}); t.status="partial";
+    if(tradeCalc(t).remaining>0&&+v.next>0)t.sellPrice=+v.next;
   }
   else if(act==="sold"){t.status="sold";}
   else if(act==="delsell"){const si=+b.dataset.si;t.sells.splice(si,1);if(t.status==="sold")t.status="partial";if(!t.sells.length&&t.status==="partial")t.status="selling";}
   else if(act==="edit"){
     const c=tradeCalc(t);
-    const nm=prompt("Item name:",t.item); if(nm===null)return;
-    if(nm.trim()){t.item=nm.trim();const m=items.find(x=>x.name.toLowerCase()===t.item.toLowerCase());if(m)t.icon=m.icon;}
-    const qy=+prompt("Quantity bought:",t.qty);
-    if(qy>0){ if(qy<c.soldQty)alert("Quantity can't be below what's already sold ("+gp(c.soldQty)+").");else t.qty=qy; }
-    const by=prompt("Buy price each:",t.buy); if(by!==null&&+by>=0)t.buy=+by;
+    const v=await openModal("Edit trade",[
+      {key:"item",label:"Item",value:t.item},
+      {key:"qty",label:"Quantity bought",value:t.qty,type:"number",min:1},
+      {key:"buy",label:"Buy price each (gp)",value:t.buy,type:"number",min:0}
+    ]);
+    if(!v)return;
+    if(v.item.trim()){t.item=v.item.trim();const m=items.find(x=>x.name.toLowerCase()===t.item.toLowerCase());if(m)t.icon=m.icon;}
+    const qy=+v.qty; if(qy>0){ if(qy<c.soldQty)alert("Quantity can't be below what's already sold ("+gp(c.soldQty)+").");else t.qty=qy; }
+    if(v.buy!==""&&+v.buy>=0)t.buy=+v.buy;
   }
   else if(act==="editsell"){
     const si=+b.dataset.si, s=t.sells[si]; if(!s)return;
-    const c=tradeCalc(t), otherSold=c.soldQty-s.qty, maxQ=t.qty-otherSold;
-    const q=+prompt("Quantity sold (max "+gp(maxQ)+"):",s.qty); if(q>0)s.qty=Math.min(q,maxQ);
-    const p=prompt("Sold price each:",s.price); if(p!==null&&+p>0)s.price=+p;
+    const c=tradeCalc(t), maxQ=t.qty-(c.soldQty-s.qty);
+    const v=await openModal("Edit sale",[
+      {key:"qty",label:`Quantity sold (max ${gp(maxQ)})`,value:s.qty,type:"number",min:1},
+      {key:"price",label:"Sold price each (gp)",value:s.price,type:"number",min:1}
+    ]);
+    if(!v)return;
+    if(+v.qty>0)s.qty=Math.min(+v.qty,maxQ);
+    if(+v.price>0)s.price=+v.price;
     if(t.status==="sold"&&tradeCalc(t).remaining>0)t.status="partial";
-  }
+  } else return;
   saveTrades();renderTrades();
 });
 
@@ -2450,6 +2496,38 @@ async function init(){
   if(v.fill){document.getElementById("fillSel").value=v.fill;syncDD("ddFill","fillSel",FILL_OPTS);}
   document.querySelectorAll("th").forEach(t=>t.classList.toggle("active",t.dataset.k===sortKey));
 })();
+
+/* themed item autocomplete (replaces the unstyleable native datalist) */
+function attachAutocomplete(input){
+  if(!input)return;
+  input.setAttribute("autocomplete","off"); input.removeAttribute("list");
+  input.parentNode.style.position="relative";
+  const menu=document.createElement("div"); menu.className="acmenu"; input.insertAdjacentElement("afterend",menu);
+  let sel=-1, opts=[];
+  function render(){
+    const q=input.value.trim().toLowerCase();
+    if(!q||!items.length){menu.classList.remove("open");return;}
+    opts=items.filter(it=>it.name.toLowerCase().includes(q))
+      .sort((a,b)=>((a.name.toLowerCase().startsWith(q)?0:1)-(b.name.toLowerCase().startsWith(q)?0:1))||b.volume-a.volume)
+      .slice(0,10);
+    if(!opts.length){menu.classList.remove("open");return;}
+    menu.innerHTML=opts.map((it,i)=>`<div class="acopt${i===sel?' sel':''}" data-i="${i}"><img src="${IMG(it.icon)}" onerror="this.style.visibility='hidden'" alt="">${it.name}</div>`).join("");
+    menu.classList.add("open");
+  }
+  function choose(i){ if(opts[i]){input.value=opts[i].name; menu.classList.remove("open"); input.dispatchEvent(new Event("change")); } }
+  input.addEventListener("input",()=>{sel=-1;render();});
+  input.addEventListener("focus",render);
+  input.addEventListener("keydown",e=>{
+    if(!menu.classList.contains("open"))return;
+    if(e.key==="ArrowDown"){e.preventDefault();sel=Math.min(sel+1,opts.length-1);render();}
+    else if(e.key==="ArrowUp"){e.preventDefault();sel=Math.max(sel-1,0);render();}
+    else if(e.key==="Enter"&&sel>=0){e.preventDefault();choose(sel);}
+    else if(e.key==="Escape")menu.classList.remove("open");
+  });
+  menu.addEventListener("mousedown",e=>{const o=e.target.closest(".acopt");if(o){e.preventDefault();choose(+o.dataset.i);}});
+  input.addEventListener("blur",()=>setTimeout(()=>menu.classList.remove("open"),150));
+}
+["tItem","pfItem","aItem"].forEach(id=>attachAutocomplete(document.getElementById(id)));
 
 renderNav("finder");
 
