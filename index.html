@@ -48,6 +48,12 @@
   .live{display:flex;align-items:center;gap:10px;padding:7px 13px;border:1px solid var(--line);border-radius:var(--rsm);background:var(--bg2)}
   .status{font-size:12px;color:var(--muted)}
   .status b{color:var(--green);font-weight:600}
+  .navgroups{display:flex;gap:6px;margin-left:auto}
+  .navgroup{font-family:var(--ui);background:none;border:none;color:var(--muted);padding:8px 13px;font-size:13.5px;font-weight:700;cursor:pointer;border-radius:var(--rsm);transition:color .12s;letter-spacing:.2px}
+  .navgroup:hover{color:var(--soft)}
+  .navgroup.on{color:var(--gold)}
+  .subnav{border-bottom:1px solid var(--line);background:var(--bg2)}
+  .subnav-in{max-width:1340px;margin:0 auto;display:flex;gap:6px;padding:9px 22px}
   .tabs{display:flex;gap:6px;margin-left:auto}
   .tab{font-family:var(--ui);background:var(--bg2);border:1px solid var(--line);color:var(--soft);
     border-radius:var(--rsm);padding:8px 15px;font-size:13px;font-weight:600;cursor:pointer;transition:border-color .12s,color .12s}
@@ -416,15 +422,9 @@
     </div>
     <div class="status" id="status">Loading…</div>
   </div>
-  <nav class="tabs">
-    <button class="tab on" id="tabFinder" onclick="showView('finder')">Flip Finder</button>
-    <button class="tab" id="tabTrades" onclick="showView('trades')">My Trades</button>
-    <button class="tab" id="tabAlerts" onclick="showView('alerts')">Alerts <span id="alertBadge" class="badge2" style="display:none">0</span></button>
-    <button class="tab" id="tabTrain" onclick="showView('train')">Training</button>
-    <button class="tab" id="tabAlch" onclick="showView('alch')">High Alch</button>
-    <button class="tab" id="tabDecant" onclick="showView('decant')">Decanting</button>
-  </nav>
-</div></header>
+  <nav class="navgroups" id="navGroups"></nav>
+</div>
+<div class="subnav"><div class="subnav-in" id="navTabs"></div></div></header>
 
 <div class="ticker"><div class="ticker-track" id="ticker"></div></div>
 
@@ -573,6 +573,16 @@
 <div id="viewDecant" hidden>
   <div class="count" id="decantNote"></div>
   <div class="wrap" id="decantTableWrap"></div>
+</div>
+
+<div id="viewRecipes" hidden>
+  <div class="count" id="recipeNote"></div>
+  <div class="wrap" id="recipeTableWrap"></div>
+</div>
+
+<div id="viewDump" hidden>
+  <div class="count" id="dumpNote"></div>
+  <div class="wrap" id="dumpTableWrap"></div>
 </div>
 
 <div id="viewItem" hidden></div>
@@ -1075,25 +1085,29 @@ function buildTicker(){
 }
 
 /* ---------- views ---------- */
+/* grouped navigation (rs3.exchange-style) */
+const NAV=[
+  {g:"Flipping",tabs:[["finder","Flip Finder"]]},
+  {g:"Money Making",tabs:[["alch","High Alch"],["decant","Decanting"],["recipes","Recipes"],["dump","Dump Alerts"]]},
+  {g:"Skills",tabs:[["train","Training"]]},
+  {g:"Tools",tabs:[["trades","My Trades"],["alerts","Alerts"]]}
+];
+const VIEWS={finder:"viewFinder",trades:"viewTrades",alerts:"viewAlerts",train:"viewTraining",alch:"viewAlch",decant:"viewDecant",recipes:"viewRecipes",dump:"viewDump",item:"viewItem"};
+const VIEW_RENDER={trades:renderTrades,alerts:renderAlerts,train:renderTraining,alch:renderAlch,decant:renderDecant,recipes:renderRecipes,dump:renderDump};
+let curGroup=0;
+function groupOf(v){for(let i=0;i<NAV.length;i++)if(NAV[i].tabs.some(t=>t[0]===v))return i;return curGroup;}
+function renderNav(active){
+  curGroup=groupOf(active);
+  document.getElementById("navGroups").innerHTML=NAV.map((grp,i)=>`<button class="navgroup ${i===curGroup?'on':''}" data-gi="${i}">${grp.g}</button>`).join("");
+  document.getElementById("navTabs").innerHTML=NAV[curGroup].tabs.map(([id,lab])=>`<button class="tab ${id===active?'on':''}" data-view="${id}">${lab}${id==="alerts"?' <span id="alertBadge" class="badge2" style="display:none">0</span>':''}</button>`).join("");
+  document.getElementById("navGroups").querySelectorAll(".navgroup").forEach(b=>b.onclick=()=>{curGroup=+b.dataset.gi;showView(NAV[curGroup].tabs[0][0]);});
+  document.getElementById("navTabs").querySelectorAll(".tab").forEach(b=>b.onclick=()=>showView(b.dataset.view));
+  if(typeof checkAlerts==="function")checkAlerts();
+}
 function showView(v){
-  document.getElementById("viewFinder").hidden=(v!=="finder");
-  document.getElementById("viewTrades").hidden=(v!=="trades");
-  document.getElementById("viewAlerts").hidden=(v!=="alerts");
-  document.getElementById("viewTraining").hidden=(v!=="train");
-  document.getElementById("viewAlch").hidden=(v!=="alch");
-  document.getElementById("viewDecant").hidden=(v!=="decant");
-  document.getElementById("viewItem").hidden=(v!=="item");
-  document.getElementById("tabFinder").classList.toggle("on",v==="finder");
-  document.getElementById("tabTrades").classList.toggle("on",v==="trades");
-  document.getElementById("tabAlerts").classList.toggle("on",v==="alerts");
-  document.getElementById("tabTrain").classList.toggle("on",v==="train");
-  document.getElementById("tabAlch").classList.toggle("on",v==="alch");
-  document.getElementById("tabDecant").classList.toggle("on",v==="decant");
-  if(v==="trades")renderTrades();
-  if(v==="alerts")renderAlerts();
-  if(v==="train")renderTraining();
-  if(v==="alch")renderAlch();
-  if(v==="decant")renderDecant();
+  for(const k in VIEWS)document.getElementById(VIEWS[k]).hidden=(k!==v);
+  renderNav(v);
+  if(VIEW_RENDER[v])VIEW_RENDER[v]();
   window.scrollTo(0,0);
 }
 
@@ -1418,6 +1432,77 @@ function renderDecant(){
   if(!rows.length)document.getElementById("decantTableWrap").innerHTML=`<div class="empty">No profitable decants right now.</div>`;
 }
 
+/* ---------- Recipes (buy ingredients → make → sell) ---------- */
+const RECIPES=[
+  {p:"Water battlestaff",in:[["Battlestaff",1],["Water orb",1]]},
+  {p:"Air battlestaff",in:[["Battlestaff",1],["Air orb",1]]},
+  {p:"Earth battlestaff",in:[["Battlestaff",1],["Earth orb",1]]},
+  {p:"Fire battlestaff",in:[["Battlestaff",1],["Fire orb",1]]},
+  {p:"Yew shieldbow",in:[["Yew shieldbow (u)",1],["Bow string",1]]},
+  {p:"Magic shieldbow",in:[["Magic shieldbow (u)",1],["Bow string",1]]},
+  {p:"Maple shieldbow",in:[["Maple shieldbow (u)",1],["Bow string",1]]},
+  {p:"Rune dart",in:[["Rune dart tip",1],["Feather",1]]},
+  {p:"Adamant dart",in:[["Adamant dart tip",1],["Feather",1]]},
+  {p:"Green dragonhide body",in:[["Green dragon leather",3]]},
+  {p:"Blue dragonhide body",in:[["Blue dragon leather",3]]},
+  {p:"Red dragonhide body",in:[["Red dragon leather",3]]},
+  {p:"Black dragonhide body",in:[["Black dragon leather",3]]}
+];
+function renderRecipes(){
+  const tax=p=>p>=50?Math.floor(p*0.02):0;
+  let rows=RECIPES.map(r=>{
+    const prod=priceByName(r.p);
+    let cost=0,missing=!prod;
+    const parts=r.in.map(([n,q])=>{const it=priceByName(n);if(!it)missing=true;else cost+=it.low*q;return (q>1?q+"× ":"")+n;});
+    if(missing)return {p:r.p,parts,missing:true};
+    const sell=prod.high-tax(prod.high);
+    const profit=sell-cost, roi=cost>0?profit/cost*100:0;
+    return {p:r.p,parts,cost,sell,profit,roi,vol:prod.volume||0,id:prod.id,icon:prod.icon,missing:false};
+  }).sort((a,b)=>(a.missing-b.missing)||(b.profit-a.profit));
+  document.getElementById("recipeNote").innerHTML=`<b>Recipes</b> · buy the ingredients, make the item, sell it (2% tax on the sale) · live GE prices.`;
+  document.getElementById("recipeTableWrap").innerHTML=`<table class="traintbl"><thead><tr>
+      <th class="l">Product</th><th class="l">Ingredients</th><th>Cost</th><th>Sell (after tax)</th><th>Profit each</th><th>ROI</th><th>Volume</th>
+    </tr></thead><tbody>`+
+    rows.map(r=>{
+      if(r.missing)return `<tr><td class="l skname">${r.p}</td><td class="l">${r.parts.join(" + ")}</td><td colspan="5" class="mut">live price unavailable</td></tr>`;
+      const pr=r.profit>=0;
+      return `<tr class="alchrow" data-id="${r.id}">
+        <td class="l skname"><img class="tski" src="${IMG(r.icon)}" onerror="this.style.visibility='hidden'" alt=""><a style="color:${nameColor(r.p)}">${r.p}</a></td>
+        <td class="l mut">${r.parts.join(" + ")}</td>
+        <td class="mono">${gp(Math.round(r.cost))}</td>
+        <td class="mono mut">${gp(Math.round(r.sell))}</td>
+        <td class="mono ${pr?'pos':'neg'}"><b>${pr?'+':''}${gp(Math.round(r.profit))}</b></td>
+        <td class="mono ${pr?'pos':'neg'}">${pr?'+':''}${r.roi.toFixed(1)}%</td>
+        <td class="mono mut">${abbr(r.vol)}</td>
+      </tr>`;
+    }).join("")+`</tbody></table>`;
+  document.getElementById("recipeTableWrap").querySelectorAll(".alchrow").forEach(tr=>tr.onclick=()=>openDetail(+tr.dataset.id));
+}
+
+/* ---------- Dump alerts (biggest fallers / buy-the-dip) ---------- */
+function renderDump(){
+  let list=items.filter(it=>it.change24h!=null&&it.change24h<=-3&&it.volume>=100&&it.low>0)
+    .sort((a,b)=>a.change24h-b.change24h).slice(0,100);
+  if(!list.length){
+    document.getElementById("dumpNote").innerHTML=`<b>Dump alerts</b> · biggest 24h price drops (buy-the-dip candidates).`;
+    document.getElementById("dumpTableWrap").innerHTML=`<div class="empty">No sharp drops detected yet. 24h change builds up as the tool runs across a couple of days. You can also set per-item drop alerts in the Alerts tab.</div>`;
+    return;
+  }
+  document.getElementById("dumpNote").innerHTML=`<b>Dump alerts</b> · biggest 24h price drops with real volume · possible buy-the-dip opportunities · live GE prices.`;
+  document.getElementById("dumpTableWrap").innerHTML=`<table class="traintbl"><thead><tr>
+      <th class="l">#</th><th class="l">Item</th><th>Price</th><th>24h change</th><th>Volume</th><th>Buy limit</th>
+    </tr></thead><tbody>`+
+    list.map((it,i)=>`<tr class="alchrow" data-id="${it.id}">
+      <td class="l mut mono">${i+1}</td>
+      <td class="l skname"><img class="tski" src="${IMG(it.icon)}" onerror="this.style.visibility='hidden'" alt=""><a style="color:${nameColor(it.name)}">${it.name}</a></td>
+      <td class="mono">${gp(it.low)}</td>
+      <td class="mono neg"><b>▼${Math.abs(it.change24h).toFixed(1)}%</b></td>
+      <td class="mono mut">${abbr(it.volume)}</td>
+      <td class="mono mut">${it.limit?gp(it.limit):'—'}</td>
+    </tr>`).join("")+`</tbody></table>`;
+  document.getElementById("dumpTableWrap").querySelectorAll(".alchrow").forEach(tr=>tr.onclick=()=>openDetail(+tr.dataset.id));
+}
+
 /* ---------- price alerts ---------- */
 let ALERTS=JSON.parse(localStorage.getItem("rs3flip_alerts")||"[]");
 function saveAlerts(){localStorage.setItem("rs3flip_alerts",JSON.stringify(ALERTS));}
@@ -1465,8 +1550,9 @@ document.getElementById("alertRows").addEventListener("click",e=>{
 function checkAlerts(){
   let hits=0;ALERTS.forEach(a=>{if(alertState(a).hit)hits++;});
   const badge=document.getElementById("alertBadge");
-  badge.textContent=hits;badge.style.display=hits?"inline-block":"none";
-  if(!document.getElementById("viewAlerts").hidden)renderAlerts();
+  if(badge){badge.textContent=hits;badge.style.display=hits?"inline-block":"none";}
+  const va=document.getElementById("viewAlerts");
+  if(va&&!va.hidden)renderAlerts();
 }
 
 /* ---------- item detail (full page) ---------- */
@@ -1782,6 +1868,8 @@ async function init(){
   if(v.fill){document.getElementById("fillSel").value=v.fill;syncDD("ddFill","fillSel",FILL_OPTS);}
   document.querySelectorAll("th").forEach(t=>t.classList.toggle("active",t.dataset.k===sortKey));
 })();
+
+renderNav("finder");
 
 let tickerTick=0;
 setInterval(async()=>{try{await loadLatest();build();if(++tickerTick%20===0)buildTicker();if(tickerTick%10===0)saveCache();setStatus();}catch(e){}finally{resetRing();}},6000);
