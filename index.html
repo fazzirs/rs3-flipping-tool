@@ -958,7 +958,7 @@ function render(){
     if(lm==="fav"&&!FAV.has(it.id))return false;
     if(lm==="members"&&!it.members)return false;
     if(lm==="f2p"&&it.members)return false;
-    if(q&&!it.name.toLowerCase().includes(q))return false;
+    if(q){return it.name.toLowerCase().includes(q);} // searching overrides the numeric/preset filters so any item is findable
     if(it.profit<minMargin)return false;
     if(it.volume<minVol)return false;
     if(it.low<minPrice)return false;
@@ -2552,12 +2552,13 @@ function attachAutocomplete(input){
   let sel=-1, opts=[];
   function render(){
     const q=input.value.trim().toLowerCase();
-    if(!q||!items.length){menu.classList.remove("open");return;}
-    opts=items.filter(it=>it.name.toLowerCase().includes(q))
-      .sort((a,b)=>((a.name.toLowerCase().startsWith(q)?0:1)-(b.name.toLowerCase().startsWith(q)?0:1))||b.volume-a.volume)
-      .slice(0,10);
+    const pool=Object.keys(MAP).length?Object.values(MAP):items; // every mapped item, not just priced ones
+    if(!q||!pool.length){menu.classList.remove("open");return;}
+    opts=pool.filter(m=>m.name&&m.name.toLowerCase().includes(q))
+      .sort((a,b)=>((a.name.toLowerCase().startsWith(q)?0:1)-(b.name.toLowerCase().startsWith(q)?0:1))||((VOLUMES[b.id]||0)-(VOLUMES[a.id]||0)))
+      .slice(0,12);
     if(!opts.length){menu.classList.remove("open");return;}
-    menu.innerHTML=opts.map((it,i)=>`<div class="acopt${i===sel?' sel':''}" data-i="${i}"><img src="${IMG(it.icon)}" onerror="this.style.visibility='hidden'" alt="">${it.name}</div>`).join("");
+    menu.innerHTML=opts.map((m,i)=>`<div class="acopt${i===sel?' sel':''}" data-i="${i}"><img src="${IMG(m.icon||m.name+'.png')}" onerror="this.style.visibility='hidden'" alt="">${m.name}</div>`).join("");
     menu.classList.add("open");
   }
   function choose(i){ if(opts[i]){input.value=opts[i].name; menu.classList.remove("open"); input.dispatchEvent(new Event("change")); } }
