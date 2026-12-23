@@ -531,7 +531,19 @@
   .firsttip{position:fixed;top:62px;right:16px;max-width:300px;background:var(--panel);border:1px solid var(--lineGold);border-radius:var(--r);padding:13px 15px;box-shadow:var(--shadow);z-index:150;font-size:12.5px;color:var(--soft);line-height:1.55;animation:pop .16s ease}
   .firsttip b{color:var(--gold)}
   .firsttip::before{content:"";position:absolute;top:-7px;right:36px;width:12px;height:12px;background:var(--panel);border-left:1px solid var(--lineGold);border-top:1px solid var(--lineGold);transform:rotate(45deg)}
-  .ftclose{display:block;margin-top:9px;background:var(--gold);color:#1c1405;border:none;border-radius:var(--rsm);padding:6px 12px;font-weight:700;font-size:12px;cursor:pointer}
+  .ftbtns{display:flex;gap:8px;margin-top:10px}
+  .fttour{background:var(--gold);color:#1c1405;border:none;border-radius:var(--rsm);padding:6px 12px;font-weight:700;font-size:12px;cursor:pointer}
+  .ftclose{background:var(--bg2);color:var(--muted);border:1px solid var(--line);border-radius:var(--rsm);padding:6px 12px;font-weight:600;font-size:12px;cursor:pointer}
+  /* spotlight tour */
+  .tourhi{position:fixed;border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,.66);border:2px solid var(--gold);z-index:300;pointer-events:none;transition:all .25s ease}
+  .tourtip{position:fixed;z-index:301;background:var(--panel);border:1px solid var(--lineGold);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow)}
+  .tt-h{color:var(--gold);font-weight:700;font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .tt-n{color:var(--muted);font-size:11px;font-weight:600}
+  .tt-d{color:var(--soft);font-size:13px;line-height:1.5;margin:8px 0 12px}
+  .tt-b{display:flex;gap:8px;align-items:center}
+  .tt-b button{border-radius:var(--rsm);padding:7px 13px;font-size:12.5px;font-weight:600;cursor:pointer;font-family:var(--ui);border:1px solid var(--line);background:var(--bg2);color:var(--soft)}
+  .tt-skip{margin-right:auto;border-color:transparent!important;color:var(--muted)!important}
+  .tt-next{background:var(--gold)!important;color:#1c1405!important;border:none!important}
   .guideov{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:210;animation:fade .14s ease;padding:16px}
   .guidebox{background:var(--panel);border:1px solid var(--lineGold);border-radius:var(--r);width:780px;max-width:100%;max-height:88vh;display:flex;flex-direction:column;box-shadow:var(--shadow);animation:pop .16s ease}
   .guidehd{display:flex;align-items:center;justify-content:space-between;padding:16px 22px;border-bottom:1px solid var(--line)}
@@ -594,8 +606,8 @@
   <nav class="navgroups" id="navGroups"></nav>
   <button class="guidebtn" id="guideBtn" onclick="openGuide()" title="How to flip — quick guide">? Guide</button>
   <div class="firsttip" id="firstTip" hidden>
-    <b>New here?</b> Tap <b>? Guide</b> for a 2-minute intro to flipping, then start in <b>Flip Finder</b>.
-    <button class="ftclose" onclick="dismissTip()">Got it</button>
+    <b>New here?</b> Want a quick walkthrough of the page?
+    <div class="ftbtns"><button class="fttour" onclick="startTour()">Show me around</button><button class="ftclose" onclick="dismissTip()">No thanks</button></div>
   </div>
 </div></header>
 
@@ -2712,7 +2724,7 @@ function guideHTML(){return `
     <li>Every sale pays <b>2% tax</b> — the tool already subtracts it.</li>
     <li><b>Big-ticket</b> items (partyhats etc.) move slowly: great margins, but patience required.</li>
   </ul>
-  <div class="gstartwrap"><button class="btn gstart" data-c>Start flipping →</button></div>
+  <div class="gstartwrap"><button class="btn2 gstart" onclick="tourFromGuide()">Show me around ↗</button><button class="btn gstart" data-c>Start flipping →</button></div>
   <p class="gfoot">Not affiliated with Jagex. Prices from the RuneScape Wiki. Happy flipping.</p>`;}
 function gjump(id){const el=document.getElementById(id);if(el)el.scrollIntoView({behavior:"smooth",block:"start"});}
 function openGuide(){
@@ -2725,6 +2737,40 @@ function openGuide(){
   document.addEventListener("keydown",function esc(e){ if(e.key==="Escape"){close();document.removeEventListener("keydown",esc);} });
 }
 function dismissTip(){const t=document.getElementById("firstTip");if(t)t.hidden=true;try{localStorage.setItem("rs3flip_seenguide","1");}catch(e){}}
+function tourFromGuide(){const o=document.querySelector(".guideov");if(o)o.remove();startTour();}
+
+/* ---------- interactive spotlight tour ---------- */
+const TOUR=[
+  {sel:"#navGroups",t:"Navigation",d:"Switch between sections here: GE Tracker (flipping tools), Money Making, Market, and Top Items."},
+  {sel:"#ddPreset",t:"Presets — start here",d:"Pick a ready-made preset like Fast Buy (quick fills) or Slow Buy (big margins) to surface good flips instantly."},
+  {sel:".searchwrap",t:"Search any item",d:"Type a name to find any item. Search ignores your filters, so you'll always find what you look for."},
+  {sel:".filtergroup",t:"Filters",d:"Narrow by margin, volume and price. Or use the Stack + Fill-in dropdowns to match your bank and how fast you want fills."},
+  {sel:"#geTable thead tr",t:"Reading a flip",d:"Each row shows Instabuy / Instasell, Margin, Profit (after 2% tax), ROI, volume and more. Click any row for the full item page."},
+  {sel:"#guideBtn",t:"You're set",d:"Open the full written guide anytime from here. Buy low, sell high — happy flipping!"}
+];
+let tourI=0,tourEls=null;
+function startTour(){ dismissTip(); if(typeof showView==="function")showView("finder"); tourI=0; if(!tourEls){const hi=document.createElement("div");hi.className="tourhi";const tip=document.createElement("div");tip.className="tourtip";document.body.appendChild(hi);document.body.appendChild(tip);tourEls={hi,tip};} setTimeout(showTourStep,80); }
+function endTour(){ if(tourEls){tourEls.hi.remove();tourEls.tip.remove();tourEls=null;} try{localStorage.setItem("rs3flip_seentour","1");}catch(e){} }
+function showTourStep(){
+  const step=TOUR[tourI]; if(!step){endTour();return;}
+  const el=document.querySelector(step.sel);
+  if(!el){tourI++;return showTourStep();}
+  el.scrollIntoView({block:"center",behavior:"smooth"});
+  setTimeout(()=>{
+    if(!tourEls)return; const r=el.getBoundingClientRect(), pad=6, {hi,tip}=tourEls;
+    hi.style.left=(r.left-pad)+"px";hi.style.top=(r.top-pad)+"px";hi.style.width=(r.width+pad*2)+"px";hi.style.height=(r.height+pad*2)+"px";
+    tip.innerHTML=`<div class="tt-h">${step.t}<span class="tt-n">${tourI+1}/${TOUR.length}</span></div><div class="tt-d">${step.d}</div><div class="tt-b">${tourI>0?'<button class="tt-back">Back</button>':''}<button class="tt-skip">Skip</button><button class="tt-next">${tourI===TOUR.length-1?'Done':'Next →'}</button></div>`;
+    const tw=300; tip.style.width=tw+"px";
+    const th=tip.offsetHeight||150;
+    let top=r.bottom+12; if(top+th>window.innerHeight-10)top=Math.max(10,r.top-th-12);
+    let left=Math.min(Math.max(10,r.left),window.innerWidth-tw-10);
+    tip.style.left=left+"px";tip.style.top=top+"px";
+    tip.querySelector(".tt-next").onclick=()=>{tourI++;showTourStep();};
+    const bk=tip.querySelector(".tt-back"); if(bk)bk.onclick=()=>{tourI--;showTourStep();};
+    tip.querySelector(".tt-skip").onclick=endTour;
+  },320);
+}
+
 try{ if(!localStorage.getItem("rs3flip_seenguide")){const t=document.getElementById("firstTip");if(t)t.hidden=false;} }catch(e){}
 
 renderNav("finder");
