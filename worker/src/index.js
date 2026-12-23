@@ -24,6 +24,40 @@ async function jget(url) {
 }
 const median = a => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
 
+const STRONG = 6;                 // only ping for moves at least this big
+const COOLDOWN = 6 * 3600 * 1000; // don't re-ping the same item within 6h
+
+// slim {id:name} map, cached ~24h in KV (only fetched when we actually need to notify)
+async function names(env) {
+  try { const m = JSON.parse(await env.DUMPS.get("names")); if (m && Date.now() - m.t < 24 * 3600 * 1000) return m.n; } catch (e) {}
+  try {
+    const mp = await jget(WIKI + "/mapping");
+    const n = {}; (Array.isArray(mp) ? mp : []).forEach(x => { if (x.id != null) n[x.id] = x.name; });
+    await env.DUMPS.put("names", JSON.stringify({ t: Date.now(), n }));
+    return n;
+  } catch (e) { return {}; }
+}
+const prune = (n, now) => { const o = {}; for (const k in n) if (now - n[k] < 24 * 3600 * 1000) o[k] = n[k]; return o; };
+
+// Discord ping when a strong new dump/pump fires (needs the DISCORD_WEBHOOK secret)
+async function notify(env, dumps, pumps, state) {
+  const hook = env.DISCORD_WEBHOOK; if (!hook) return;
+  const notified = state.notified || {}, now = Date.now(), picks = [];
+  for (const d of dumps) if (d.dropPct <= -STRONG && (!notified["d" + d.id] || now - notified["d" + d.id] > COOLDOWN)) picks.push(["dump", d]);
+  for (const p of pumps) if (p.dropPct >= STRONG && (!notified["p" + p.id] || now - notified["p" + p.id] > COOLDOWN)) picks.push(["pump", p]);
+  if (!picks.length) { state.notified = prune(notified, now); return; }
+  const nm = await names(env);
+  for (const [kind, m] of picks.slice(0, 6)) {
+    const name = nm[m.id] || ("Item " + m.id);
+    const arrow = kind === "dump" ? "▼" : "▲", word = kind === "dump" ? "sold off" : "bought up", side = kind === "dump" ? "sells" : "buys";
+    const price = (m.cur != null ? m.cur.toLocaleString() : "?") + " gp";
+    const content = `${arrow} **${name}** is being ${word} — ${m.dropPct > 0 ? "+" : ""}${m.dropPct.toFixed(1)}% on ${m.spike}× ${side} · now ${price}`;
+    try { await fetch(hook, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content }) }); } catch (e) {}
+    notified[(kind === "dump" ? "d" : "p") + m.id] = now;
+  }
+  state.notified = prune(notified, now);
+}
+
 // how much heavier is the active side of the book now vs normal, from 24h timeseries
 async function spikeOf(id, field) {
   const ts = await jget(WIKI + "/timeseries?id=" + id + "&lookback=24h");
@@ -94,6 +128,7 @@ async function poll(env) {
     return out;
   }
   const [dumps, pumps] = await Promise.all([confirm(fallers, "lowPriceVolume"), confirm(risers, "highPriceVolume")]);
+  await notify(env, dumps, pumps, state);   // ping Discord on strong new movers (if a webhook is set)
 
   // whole-catalog real 24h change via hourly snapshots
   const now = Date.now();
