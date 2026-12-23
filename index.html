@@ -909,6 +909,7 @@ function build(){
   }
   render();
   if(typeof checkAlerts==="function")checkAlerts();
+  if(typeof trackIndex==="function")trackIndex();
 }
 
 /* ---- daily snapshots (real 24h change) + offline cache ---- */
@@ -1826,6 +1827,31 @@ function saveIdxToday(idx){
   try{localStorage.setItem("rs3flip_mktidx",JSON.stringify(s));}catch(e){}
   return s;
 }
+let MKT_INTRA=(()=>{try{return JSON.parse(localStorage.getItem("rs3flip_mktintra")||"[]");}catch(e){return [];}})();
+let lastIdxPush=0;
+function trackIndex(){
+  if(!items.length)return; const now=Date.now();
+  if(now-lastIdxPush<60000)return; lastIdxPush=now;
+  MKT_INTRA.push({t:now,idx:Math.round(geIndexFor(null)*100)/100});
+  while(MKT_INTRA.length>400)MKT_INTRA.shift();
+  try{localStorage.setItem("rs3flip_mktintra",JSON.stringify(MKT_INTRA));}catch(e){}
+}
+function idxGraph(){
+  const series=MKT_INTRA;
+  if(!series||series.length<2)return `<div class="mut" style="padding:30px 0;text-align:center">The index chart builds as prices update — give it a minute, and it fills in while the tool's open (kept across visits).</div>`;
+  const vals=series.map(p=>p.idx); const W=1000,H=170,padT=12,padB=14;
+  let mn=Math.min(...vals,1000),mx=Math.max(...vals,1000); const pad=(mx-mn)*0.12||0.5; mn-=pad;mx+=pad;
+  const X=i=>i/(series.length-1)*W, Y=v=>padT+(1-(v-mn)/((mx-mn)||1))*(H-padT-padB);
+  const xy=series.map((p,i)=>({x:X(i),y:Y(p.idx)}));
+  const line=smoothPath(xy), base=Y(1000);
+  const up=vals[vals.length-1]>=1000, col=up?'#56c585':'#dd6a62';
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:170px">
+    <line x1="0" y1="${base.toFixed(1)}" x2="${W}" y2="${base.toFixed(1)}" stroke="var(--line)" stroke-width="1" stroke-dasharray="4 5"/>
+    <path d="${line} L${W} ${H-padB} L0 ${H-padB} Z" fill="${col}" opacity="0.08"/>
+    <path d="${line}" fill="none" stroke="${col}" stroke-width="2"/>
+    <circle cx="${xy[xy.length-1].x.toFixed(1)}" cy="${xy[xy.length-1].y.toFixed(1)}" r="3.5" fill="${col}"/>
+  </svg>`;
+}
 function idxLine(s){
   const keys=Object.keys(s).sort(); if(keys.length<2)return `<div class="mut" style="padding:20px 0">Index history starts collecting from your first visit. Come back over the next days to see the trend line.</div>`;
   const vals=keys.map(k=>s[k]); const W=900,H=150,p=8;
@@ -1848,9 +1874,9 @@ function renderMarket(){
       <div class="mktidx-head">
         <div><div class="k mut">GE Index</div><div class="mktidx-v">${idx.toFixed(1)}</div>
           <div class="${pct>=0?'pos':'neg'}" style="font-weight:600">${pct>=0?'▲':'▼'} ${Math.abs(pct).toFixed(2)}% since baseline</div></div>
-        <div class="mut" style="font-size:12px;max-width:340px;text-align:right">A value index of every tradeable item vs. the prices captured on your first visit (baseline = 1000). Daily points build the trend.</div>
+        <div class="mut" style="font-size:12px;max-width:340px;text-align:right">A value index of every tradeable item vs. the prices captured on your first visit (baseline = 1000). The line fills in live as prices update.</div>
       </div>
-      ${idxLine(s)}
+      ${idxGraph()}
     </div>
     <div class="summary" style="padding:18px 0 4px">
       ${sc("Total gp traded / day",abbr(traded)+" gp","sum of volume × price")}
@@ -1867,8 +1893,9 @@ function renderMarket(){
   document.querySelectorAll("#marketBody .mvrow").forEach(el=>el.onclick=()=>openDetail(+el.dataset.id));
 }
 function moversHtml(up){
-  let list=items.filter(it=>it.change24h!=null&&it.volume>=200&&(up?it.change24h>0:it.change24h<0));
-  if(!list.length)return `<div class="mut" style="padding:8px 0;font-size:12px">24h movers appear once a day of price history is collected.</div>`;
+  // filter out data artifacts: need real volume, a sane price, and a believable move
+  let list=items.filter(it=>it.change24h!=null&&it.volume>=2000&&it.low>=50&&Math.abs(it.change24h)<=50&&(up?it.change24h>0:it.change24h<0));
+  if(!list.length)return `<div class="mut" style="padding:8px 0;font-size:12px">24h movers appear once a day of price history has been collected.</div>`;
   list.sort((a,b)=>up?b.change24h-a.change24h:a.change24h-b.change24h);
   return list.slice(0,8).map(it=>`<div class="mvrow" data-id="${it.id}"><img class="tski" src="${IMG(it.icon)}" onerror="this.style.visibility='hidden'" alt=""><span class="mvn">${it.name}</span><span class="mono mut">${gp(it.low)}</span><span class="mono ${up?'pos':'neg'}">${up?'▲':'▼'}${Math.abs(it.change24h).toFixed(1)}%</span></div>`).join("");
 }
