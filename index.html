@@ -472,6 +472,10 @@
   .rc-ico{width:30px;height:30px;object-fit:contain;flex:none}
   .rc-req{display:inline-flex;align-items:center;gap:5px;font-family:var(--mono);font-size:12.5px;color:var(--soft)}
   .rc-req img{width:16px;height:16px;object-fit:contain}
+  .al-item{display:flex;align-items:center;gap:10px}
+  .al-ic{display:inline-flex;flex-direction:column;align-items:center;flex:none;line-height:1}
+  .al-ic img{width:26px;height:26px;object-fit:contain}
+  .al-qty{font-size:9px;color:var(--gold);font-family:var(--mono);font-weight:700;margin-bottom:1px}
   .dc-name{color:var(--gold);font-weight:600;margin-left:6px;text-decoration:none;font-size:13.5px}
   .dc-name:hover{text-decoration:underline}
   .dc-sub{font-size:10px;color:var(--muted);margin-top:1px}
@@ -1755,24 +1759,29 @@ function renderAlch(){
   const natImg=`<img class="tski" src="${IMG('Nature rune.png')}" onerror="this.style.display='none'" alt="">`;
   const alchImg=`<img class="tski" src="${IMG('High Level Alchemy icon.png')}" onerror="this.style.display='none'" alt="">`;
   document.getElementById("alchNote").innerHTML=`${alchImg}Most profitable items to <b>high alch</b> ${stack===Infinity?'':`for a <b>${abbr(stack)} gp</b> stack`} · after nature rune cost (${natImg}${gp(NAT)} gp) · live GE prices.`;
-  document.getElementById("alchTableWrap").innerHTML=`<table class="traintbl"><thead><tr>
-      <th class="l">#</th><th class="l">Item</th><th>Buy</th><th>Alch</th><th>Qty</th><th>Cost</th><th>Profit</th><th>Each</th><th>gp/xp</th>
+  document.getElementById("alchTableWrap").innerHTML=`<table class="traintbl rtbl"><thead><tr>
+      <th class="l">#</th><th class="l">Item</th><th class="l">Buy</th><th>Alch</th><th>Qty</th><th>Cost</th><th class="l">Liquidity</th><th>Profit</th><th>Each</th><th>gp/xp</th><th>7d</th>
     </tr></thead><tbody>`+
     top.map((r,i)=>{
-      const prof=r.each>=0;
-      return `<tr class="alchrow" data-id="${r.it.id}">
+      const it=r.it, prof=r.each>=0, liq=liqLabel(it.volume);
+      const limit=it.limit>0?it.limit:5000;
+      const buyT=it.volume>0?r.qty/(it.volume/24):null;
+      return `<tr class="alchrow" data-id="${it.id}">
         <td class="l mut mono">${i+1}</td>
-        <td class="l skname" style="color:var(--text)"><img class="tski" src="${IMG(r.it.icon)}" onerror="this.style.visibility='hidden'" alt=""><a style="color:${nameColor(r.it.name)}">${r.it.name}</a></td>
-        <td class="mono">${gp(r.it.low)}</td>
-        <td class="mono mut">${gp(r.it.highalch)}</td>
-        <td class="mono">${abbr(r.qty)}</td>
-        <td class="mono mut">${abbr(r.cost)}</td>
+        <td class="l"><div class="al-item"><span class="al-ic"><b class="al-qty">${abbr(r.qty)}</b><img src="${IMG(it.icon)}" onerror="this.style.visibility='hidden'" alt=""></span><a class="dc-name" style="color:${nameColor(it.name)}">${it.name}</a></div></td>
+        <td class="l mono"><span class="neg">▼</span> ${gp(it.low)}<span class="gp">gp</span></td>
+        <td class="mono mut">${gp(it.highalch)}<span class="gp">gp</span></td>
+        <td class="mono">${abbr(r.qty)}<span class="mut">/${abbr(limit)}</span></td>
+        <td class="mono mut">${abbr(r.cost)}<span class="gp">gp</span></td>
+        <td class="l">${liqBars()}<span class="${liq.c}" style="font-weight:600">${liq.t}</span><div class="liqsub">buy ~${fmtFill(buyT)}</div></td>
         <td class="mono ${prof?'pos':'neg'}"><b>${prof?'+':''}${abbr(r.total)}</b></td>
         <td class="mono ${prof?'pos':'neg'}">${prof?'+':''}${gp(r.each)}</td>
         <td class="mono ${r.gpxp<=0?'pos':''}">${r.gpxp<=0?'+':''}${Math.abs(r.gpxp).toFixed(2)}</td>
+        <td class="c-spark"><span class="spark" data-spark="${it.id}">${SPARK[it.id]?sparkSvg(SPARK[it.id]):''}</span></td>
       </tr>`;
     }).join("")+`</tbody></table>`;
   document.getElementById("alchTableWrap").querySelectorAll(".alchrow").forEach(tr=>tr.onclick=()=>openDetail(+tr.dataset.id));
+  if(typeof observeSparks==="function")observeSparks();
 }
 renderDD("ddAlchStack","alchStack",ALCH_STACK_OPTS,()=>renderAlch());
 document.getElementById("alchF2P").addEventListener("change",renderAlch);
