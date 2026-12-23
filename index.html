@@ -2175,22 +2175,44 @@ function dumpTable(rows){
       </tr>`;
     }).join("")+`</tbody></table>`;
 }
+// always-on dump watcher (Cloudflare worker; polls every 2 min across the whole
+// catalog). the site reads its pre-computed list; if it's unreachable we fall
+// back to scanning a shortlist in the browser.
+const DUMP_WORKER="https://rs3-dump-watcher.marcosfazzi.workers.dev/dumps";
+function renderDumpRows(wrap,rows,emptyMsg){
+  wrap.innerHTML=rows.length?dumpTable(rows):`<div class="empty">${emptyMsg}</div>`;
+  wrap.querySelectorAll(".alchrow").forEach(tr=>tr.onclick=()=>openDetail(+tr.dataset.id));
+}
 async function renderDump(force){
   const note=document.getElementById("dumpNote"), wrap=document.getElementById("dumpTableWrap");
-  note.innerHTML=`<b>Dump alerts</b> · items being <b>actively sold off</b> (price below its recent baseline <i>and</i> a spike in instasells) · rebound = profit if it climbs back after 2% tax · live GE data.`;
-  // fresh cache (<5 min) → reuse
-  if(!force && DUMP_CACHE.rows && Date.now()-DUMP_CACHE.t<300000){
-    wrap.innerHTML=DUMP_CACHE.rows.length?dumpTable(DUMP_CACHE.rows):`<div class="empty">No active sell-offs right now. Prices and volume look normal across the liquid items. Check back later or set per-item drop alerts in the Alerts tab.</div>`;
-    wrap.querySelectorAll(".alchrow").forEach(tr=>tr.onclick=()=>openDetail(+tr.dataset.id));
+  note.innerHTML=`<b>Dump alerts</b> · items being <b>actively sold off</b> (price below its recent baseline <i>and</i> a spike in instasells) · watched live across the whole market, 24/7 · rebound = profit if it climbs back after 2% tax.`;
+  // fresh cache (<2 min) → reuse
+  if(!force && DUMP_CACHE.rows && Date.now()-DUMP_CACHE.t<120000){
+    renderDumpRows(wrap,DUMP_CACHE.rows,"No active sell-offs right now. The whole market looks calm. The watcher is live and will catch the next one.");
     return;
   }
-  // stage 1: shortlist actively-traded items (rebound has to be tradeable)
+  wrap.innerHTML=`<div class="empty">Checking the live dump watcher…</div>`;
+  // 1) try the always-on worker first
+  try{
+    const ctrl=new AbortController(); const to=setTimeout(()=>ctrl.abort(),6000);
+    const r=await fetch(DUMP_WORKER,{signal:ctrl.signal}); clearTimeout(to);
+    const d=await r.json();
+    const byId={}; items.forEach(it=>byId[it.id]=it);
+    const rows=(d.dumps||[]).map(x=>{const it=byId[x.id]; if(!it)return null;
+      return {it,dropPct:x.dropPct,spike:x.spike,basePrice:x.basePrice,recPrice:x.recPrice};}).filter(Boolean);
+    DUMP_CACHE={t:Date.now(),rows};
+    const age=d.updated?Math.round((Date.now()-d.updated)/60000):null;
+    const freshNote=age!=null?` <span class="mut">(watcher updated ${age<1?"just now":age+" min ago"})</span>`:"";
+    note.insertAdjacentHTML("beforeend",freshNote);
+    renderDumpRows(wrap,rows,"No active sell-offs right now. The whole market looks calm. The watcher is live and will catch the next one.");
+    return;
+  }catch(e){ /* worker unreachable → browser fallback below */ }
+  // 2) fallback: scan a shortlist in the browser
   const cands=items.filter(it=>it.volume>=10000&&it.low>=50).sort((a,b)=>b.volume-a.volume).slice(0,45);
-  wrap.innerHTML=`<div class="empty">Scanning live price history for active sell-offs… <span id="dumpProg" class="mut"></span></div>`;
+  wrap.innerHTML=`<div class="empty">Scanning live price history for active sell-offs…</div>`;
   const rows=await scanDumps(cands);
   DUMP_CACHE={t:Date.now(),rows};
-  wrap.innerHTML=rows.length?dumpTable(rows):`<div class="empty">No active sell-offs right now. Prices and volume look normal across the liquid items. Check back later or set per-item drop alerts in the Alerts tab.</div>`;
-  wrap.querySelectorAll(".alchrow").forEach(tr=>tr.onclick=()=>openDetail(+tr.dataset.id));
+  renderDumpRows(wrap,rows,"No active sell-offs right now. Prices and volume look normal across the liquid items.");
 }
 
 /* ---------- Slayer monsters (ALL, data fetched live from the RuneScape Wiki, drops priced live) ---------- */
