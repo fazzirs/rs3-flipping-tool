@@ -23,8 +23,8 @@
     --line:#2c2518; --lineGold:#5a4a2a;
     --text:#ece4d4; --soft:#cdc1a7; --muted:#a2977e;
     --gold:#e0a63a; --goldSoft:#c79a46; --goldDim:#7d6a40;
-    --green:#56c585; --greenLine:rgba(86,197,133,.3);
-    --red:#dd6a62; --redLine:rgba(221,106,98,.3);
+    --green:#36d576; --greenLine:rgba(54,213,118,.38);
+    --red:#f05750; --redLine:rgba(240,87,80,.34);
     --blue:#6fa8d6;
     --barTrack:#211a10;
     --ui:"Inter",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
@@ -177,8 +177,8 @@
   .gp{color:var(--muted);font-size:10.5px;margin-left:3px}
   td.price{color:var(--soft)}
   /* colour the two sides for fast scanning (green buy / red sell, like rs3.exchange) */
-  td.c-high{color:#8ccfa1}
-  td.c-low{color:#e39b96}
+  td.c-high{color:#6fe6a0}
+  td.c-low{color:#f58b84}
   .profitv{font-weight:600;font-size:13.5px;font-variant-numeric:tabular-nums}
   .roiv{font-weight:600;font-size:13px;font-variant-numeric:tabular-nums}
   .roiv .cr{font-size:9px;margin-right:4px;opacity:.8;vertical-align:middle}
@@ -196,8 +196,8 @@
   .chev{display:inline-block;cursor:pointer;color:var(--muted);transition:transform .15s,color .12s;font-size:12px}
   .chev.open{transform:rotate(90deg);color:var(--gold)}
   /* live tick flash on price refresh */
-  @keyframes flashUp{0%{background:rgba(86,197,133,.3)}100%{background:transparent}}
-  @keyframes flashDown{0%{background:rgba(221,106,98,.3)}100%{background:transparent}}
+  @keyframes flashUp{0%{background:rgba(54,213,118,.3)}100%{background:transparent}}
+  @keyframes flashDown{0%{background:rgba(240,87,80,.3)}100%{background:transparent}}
   td.flash-up{animation:flashUp .75s ease-out}
   td.flash-down{animation:flashDown .75s ease-out}
   /* live pulse dot */
@@ -206,13 +206,13 @@
 
   /* pills + bars (flat) */
   .pill{display:inline-block;padding:3px 10px;border-radius:var(--rsm);font-weight:600;font-size:12.5px;font-variant-numeric:tabular-nums;min-width:62px;text-align:center;border:1px solid transparent}
-  .pill.g{background:rgba(86,197,133,.12);color:#7fd4a3;border-color:var(--greenLine)}
-  .pill.r{background:rgba(221,106,98,.12);color:#e58d87;border-color:var(--redLine)}
-  .dbar{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:104px;padding:5px 11px;border-radius:var(--rsm);background:rgba(86,197,133,.08);overflow:hidden;font-variant-numeric:tabular-nums}
-  .dbar.neg{background:rgba(221,106,98,.08)}
-  .dbar>i{position:absolute;left:0;top:0;bottom:0;background:rgba(86,197,133,.28)}
+  .pill.g{background:rgba(54,213,118,.12);color:#6fe6a0;border-color:var(--greenLine)}
+  .pill.r{background:rgba(240,87,80,.12);color:#f58b84;border-color:var(--redLine)}
+  .dbar{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:104px;padding:5px 11px;border-radius:var(--rsm);background:rgba(54,213,118,.08);overflow:hidden;font-variant-numeric:tabular-nums}
+  .dbar.neg{background:rgba(240,87,80,.08)}
+  .dbar>i{position:absolute;left:0;top:0;bottom:0;background:rgba(54,213,118,.28)}
   .dbar>span{position:relative;z-index:1;font-weight:600}
-  .dbar .pos{color:#7fd4a3}.dbar .neg-t{color:#e58d87}
+  .dbar .pos{color:#6fe6a0}.dbar .neg-t{color:#f58b84}
   .pos{color:var(--green)} .neg{color:var(--red)} .mut{color:var(--muted)}
   .pot{display:flex;align-items:center;justify-content:flex-end;gap:8px}
   .potbar{height:6px;width:52px;background:var(--barTrack);border-radius:0;overflow:hidden;flex:none}
@@ -294,7 +294,7 @@
   .st-bought{color:#6fa8d6;background:rgba(111,168,214,.12);border-color:rgba(111,168,214,.3)}
   .st-selling{color:#d8a24a;background:rgba(216,162,74,.12);border-color:rgba(216,162,74,.3)}
   .st-partial{color:#c9a0e0;background:rgba(179,136,224,.12);border-color:rgba(179,136,224,.3)}
-  .st-sold{color:var(--green);background:rgba(86,197,133,.12);border-color:var(--greenLine)}
+  .st-sold{color:var(--green);background:rgba(54,213,118,.12);border-color:var(--greenLine)}
   .tacts{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
   .tbtn{padding:5px 10px;font-size:12px}
   .sellrow td{background:var(--rowAlt);padding:0!important}
@@ -311,7 +311,7 @@
   .hl-qty{color:var(--gold);font-family:var(--mono)}
   .hl-price{color:var(--text);font-family:var(--mono)}
   .hl-gp{color:var(--muted);font-size:10.5px;margin-left:-2px}
-  .hl-tax{color:#e58d87;font-size:11px;background:rgba(221,106,98,.1);border:1px solid var(--redLine);padding:1px 7px;border-radius:999px;margin-left:4px}
+  .hl-tax{color:#f58b84;font-size:11px;background:rgba(240,87,80,.1);border:1px solid var(--redLine);padding:1px 7px;border-radius:999px;margin-left:4px}
   .hl-end{display:flex;align-items:center;gap:10px;flex:none}
   .histp{font-family:var(--mono);font-weight:700;font-size:13px}
   .histbtn{background:none;border:none;color:var(--muted);cursor:pointer;font-size:12px;opacity:.45;transition:opacity .12s,color .12s;padding:0 2px}
@@ -321,8 +321,8 @@
   #tradeTable .del:hover,#alertTable .del:hover{color:var(--red)}
   .badge2{display:inline-block;background:var(--red);color:#1a1005;border-radius:var(--rsm);font-size:10px;font-weight:700;padding:1px 6px;margin-left:5px}
   #alertTable td,#alertTable th{padding:10px 13px}
-  tr.alertHit{background:rgba(86,197,133,.09)!important}
-  tr.alertHit:hover{background:rgba(86,197,133,.14)!important}
+  tr.alertHit{background:rgba(54,213,118,.09)!important}
+  tr.alertHit:hover{background:rgba(54,213,118,.14)!important}
   .tico{width:15px;height:15px;object-fit:contain;vertical-align:middle;margin-right:2px}
 
   /* ---------------- item detail page ---------------- */
@@ -389,7 +389,7 @@
   .wikilink:hover{text-decoration:underline}
   .dactions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .warnflag{color:#d8a24a;font-size:10px;margin-left:5px;cursor:help}
-  .confbadge{border-color:var(--redLine);color:#e6a39e;background:rgba(221,106,98,.08);cursor:help}
+  .confbadge{border-color:var(--redLine);color:#e6a39e;background:rgba(240,87,80,.08);cursor:help}
   .flipt.dim{opacity:.5}
   .pt.aging{color:#d8a24a}
   .pt.stale{color:var(--red)}
@@ -410,8 +410,8 @@
   .presswrap{margin:16px 22px 0}
   .presshead{display:flex;justify-content:space-between;font-size:12px;color:var(--soft);margin-bottom:7px}
   .pressbar{display:flex;height:26px;border:1px solid var(--line);border-radius:var(--rsm);overflow:hidden;font-size:11px;font-weight:600}
-  .pb-buy{background:rgba(86,197,133,.28);color:#9fe0b8;display:flex;align-items:center;justify-content:center}
-  .pb-sell{background:rgba(221,106,98,.28);color:#eca9a3;display:flex;align-items:center;justify-content:center}
+  .pb-buy{background:rgba(54,213,118,.28);color:#9fe0b8;display:flex;align-items:center;justify-content:center}
+  .pb-sell{background:rgba(240,87,80,.28);color:#eca9a3;display:flex;align-items:center;justify-content:center}
   .presslegend{display:flex;gap:18px;margin-top:7px;font-size:11.5px;color:var(--muted)}
   .presslegend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:middle}
   .presslegend .pl-buy{background:var(--green)} .presslegend .pl-sell{background:var(--red)}
@@ -806,7 +806,7 @@ function sparkSvg(pts){
   const d=pts.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join(' ');
   const first=pts[0],last=pts[pts.length-1],up=last>=first;
   const chg=first>0?((last-first)/first*100):0;
-  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><path d="${d}" fill="none" stroke="${up?'#56c585':'#dd6a62'}" stroke-width="1.3"/></svg>`+
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><path d="${d}" fill="none" stroke="${up?'#36d576':'#f05750'}" stroke-width="1.3"/></svg>`+
     `<span class="spk-chg ${up?'pos':'neg'}" title="7-day change">${up?'▲':'▼'}${Math.abs(chg).toFixed(1)}%</span>`;
 }
 function drawSpark(id){document.querySelectorAll('.spark[data-spark="'+id+'"]').forEach(el=>{el.innerHTML=sparkSvg(SPARK[id]);});}
@@ -1314,7 +1314,7 @@ const GIC={
   trophy:'<svg class="gic" viewBox="0 0 16 16"><path d="M4.5 2.5h7v3a3.5 3.5 0 01-7 0zM4.5 3.5H2v1a2.5 2.5 0 002.5 2.5M11.5 3.5H14v1a2.5 2.5 0 01-2.5 2.5M6 11h4l1 2.5H5z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>'
 };
 const NAV=[
-  {g:"GE Tracker",col:"#56c585",ic:GIC.tracker,tabs:[["finder","Flip Finder"],["portfolio","Portfolio"],["trades","My Trades"],["alerts","Alerts"]]},
+  {g:"GE Tracker",col:"#36d576",ic:GIC.tracker,tabs:[["finder","Flip Finder"],["portfolio","Portfolio"],["trades","My Trades"],["alerts","Alerts"]]},
   {g:"Money Making",col:"#e0a63a",ic:GIC.coins,tabs:[["alch","High Alch"],["decant","Decanting"],["recipes","Recipes"],["dump","Dump Alerts"]]},
   {g:"Market",col:"#6fa8d6",ic:GIC.pulse,tabs:[["market","Overview"],["train","Training costs"]]},
   {g:"Top Items",col:"#b388e0",ic:GIC.trophy,tabs:[["top:Risers","Risers"],["top:Fallers","Fallers"],["top:Most Traded","Most Traded"],["top:Most Expensive","Most Expensive"]]}
@@ -1874,7 +1874,7 @@ function idxGraph(){
   const X=i=>i/(series.length-1)*W, Y=v=>padT+(1-(v-mn)/((mx-mn)||1))*(H-padT-padB);
   const xy=series.map((p,i)=>({x:X(i),y:Y(p.idx)}));
   const line=smoothPath(xy), base=Y(1000);
-  const up=vals[vals.length-1]>=1000, col=up?'#56c585':'#dd6a62';
+  const up=vals[vals.length-1]>=1000, col=up?'#36d576':'#f05750';
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:170px">
     <line x1="0" y1="${base.toFixed(1)}" x2="${W}" y2="${base.toFixed(1)}" stroke="var(--line)" stroke-width="1" stroke-dasharray="4 5"/>
     <path d="${line} L${W} ${H-padB} L0 ${H-padB} Z" fill="${col}" opacity="0.08"/>
@@ -1889,7 +1889,7 @@ function idxLine(s){
   const X=i=>p+i/(vals.length-1)*(W-2*p), Y=v=>p+(1-(v-mn)/((mx-mn)||1))*(H-2*p);
   const d=vals.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join(' ');
   const up=vals[vals.length-1]>=vals[0];
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:150px"><path d="${d}" fill="none" stroke="${up?'#56c585':'#dd6a62'}" stroke-width="2"/></svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:150px"><path d="${d}" fill="none" stroke="${up?'#36d576':'#f05750'}" stroke-width="2"/></svg>`;
 }
 function renderMarket(){
   if(!items.length){document.getElementById("marketBody").innerHTML=`<div class="empty">Loading market data…</div>`;return;}
