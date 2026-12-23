@@ -460,6 +460,21 @@
   .traintbl tbody tr{background:var(--row)}
   .traintbl tbody tr:nth-child(even){background:var(--rowAlt)}
   .traintbl tbody td{border-bottom:1px solid var(--line)}
+  /* rs3-style decant/recipe rows */
+  .rtbl td{vertical-align:middle}
+  .dc-trans{display:flex;align-items:center;gap:7px}
+  .dc-ic{position:relative;display:inline-flex;flex:none}
+  .dc-ic img{width:26px;height:26px;object-fit:contain}
+  .dc-dose{position:absolute;right:-5px;bottom:-5px;background:var(--panel2);border:1px solid var(--lineGold);border-radius:50%;min-width:15px;height:15px;padding:0 2px;display:flex;align-items:center;justify-content:center;font-size:9px;color:var(--gold);font-family:var(--mono);font-weight:700}
+  .dc-arrow{color:var(--muted);font-size:13px}
+  .dc-plus{color:var(--muted);font-size:12px;margin:0 1px}
+  .dc-name{color:var(--gold);font-weight:600;margin-left:6px;text-decoration:none;font-size:13.5px}
+  .dc-name:hover{text-decoration:underline}
+  .dc-sub{font-size:10px;color:var(--muted);margin-top:1px}
+  .dc-mini{width:18px;height:18px;object-fit:contain;vertical-align:middle;margin-right:5px}
+  .liqbars{width:14px;height:11px;vertical-align:middle;margin-right:6px;fill:var(--goldDim)}
+  .liqsub,.profsub{font-size:10px;color:var(--muted);margin-top:2px}
+  .tdot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--green);margin-right:6px;vertical-align:middle}
   .skrow,.alchrow{cursor:pointer}
   .skrow:hover,.alchrow:hover{background:var(--rowHover)!important}
   .alchrow:hover td:first-child{box-shadow:inset 2px 0 0 var(--gold)}
@@ -1903,6 +1918,10 @@ function moversHtml(up){
 }
 
 /* ---------- Decanting (potion-dose arbitrage) ---------- */
+// shared row helpers (decanting + recipes)
+function liqLabel(vol){return vol>=10000?{t:"Liquid",c:"pos"}:vol>=2000?{t:"Medium",c:"t-mod"}:{t:"Slow",c:"neg"};}
+function fmtFill(h){return (h==null||!isFinite(h))?"—":(h<1?Math.max(1,Math.round(h*60))+"m":h.toFixed(1)+"h");}
+function liqBars(){return '<svg class="liqbars" viewBox="0 0 16 12"><rect x="0" y="7" width="3" height="5" rx="1"/><rect x="5" y="4" width="3" height="8" rx="1"/><rect x="10.5" y="1" width="3" height="11" rx="1"/></svg>';}
 function renderDecant(){
   const tax=p=>p>=50?Math.floor(p*0.02):0;
   const fams={};
@@ -1927,20 +1946,34 @@ function renderDecant(){
     const vol=Math.min(bestBuy.it.volume||0,bestSell.it.volume||0);
     rows.push({base,bestBuy,bestSell,profitPD,vol,icon:bestSell.it.icon,id:bestSell.it.id});
   }
-  rows=rows.filter(r=>r.vol>=20).sort((a,b)=>b.profitPD*1000-a.profitPD*1000||b.vol-a.vol).slice(0,120);
-  document.getElementById("decantNote").innerHTML=`Potion <b>decanting</b> profit · buy the cheapest dose, decant, sell the richest dose (2% tax on the sale) · ranked by profit per 1,000 doses · live GE prices.`;
-  document.getElementById("decantTableWrap").innerHTML=`<table class="traintbl"><thead><tr>
-      <th class="l">#</th><th class="l">Potion</th><th>Buy as</th><th>Sell as</th><th>Profit / dose</th><th>Profit / 1k doses</th><th>Daily volume</th>
+  rows=rows.filter(r=>r.vol>=20).sort((a,b)=>b.profitPD-a.profitPD||b.vol-a.vol).slice(0,120);
+  document.getElementById("decantNote").innerHTML=`Potion <b>decanting</b> · buy the cheapest dose, decant, sell the richest dose (2% tax) · ranked by profit per dose · live GE prices.`;
+  document.getElementById("decantTableWrap").innerHTML=`<table class="traintbl rtbl"><thead><tr>
+      <th class="l">#</th><th class="l">Potion</th><th class="l">Buy</th><th class="l">Sell</th><th>Cost</th><th class="l">Liquidity</th><th>Profit</th><th>ROI</th><th>Traded</th>
     </tr></thead><tbody>`+
-    rows.map((r,i)=>`<tr class="alchrow" data-id="${r.id}">
-      <td class="l mut mono">${i+1}</td>
-      <td class="l skname"><img class="tski" src="${IMG(r.icon)}" onerror="this.style.visibility='hidden'" alt=""><a style="color:${nameColor(r.base)}">${r.base}</a></td>
-      <td class="mono">(${r.bestBuy.d}) · ${gp(Math.round(r.bestBuy.pd))}/dose</td>
-      <td class="mono mut">(${r.bestSell.d}) · ${gp(Math.round(r.bestSell.pd))}/dose</td>
-      <td class="mono pos"><b>+${gp(Math.round(r.profitPD))}</b></td>
-      <td class="mono pos">+${abbr(r.profitPD*1000)}</td>
-      <td class="mono mut">${abbr(r.vol)}</td>
-    </tr>`).join("")+`</tbody></table>`;
+    rows.map((r,i)=>{
+      const bi=r.bestBuy.it, si=r.bestSell.it;
+      const buyPrice=bi.low, sellPrice=si.high;
+      const buyLimit=bi.limit||0;
+      const totalDoses=buyLimit>0?buyLimit*r.bestBuy.d:1000;
+      const profitTot=r.profitPD*totalDoses;
+      const cost=buyLimit>0?buyPrice*buyLimit:buyPrice;
+      const roi=r.bestBuy.pd>0?r.profitPD/r.bestBuy.pd*100:0;
+      const liq=liqLabel(r.vol);
+      const buyT=(buyLimit>0&&bi.volume>0)?buyLimit/(bi.volume/24):null;
+      const sellT=(buyLimit>0&&si.volume>0)?buyLimit/(si.volume/24):null;
+      return `<tr class="alchrow" data-id="${r.id}">
+        <td class="l mut mono">${i+1}</td>
+        <td class="l"><div class="dc-trans"><span class="dc-ic"><img src="${IMG(bi.icon)}" onerror="this.style.visibility='hidden'" alt=""><b class="dc-dose">${r.bestBuy.d}</b></span><span class="dc-arrow">→</span><span class="dc-ic"><img src="${IMG(si.icon)}" onerror="this.style.visibility='hidden'" alt=""><b class="dc-dose">${r.bestSell.d}</b></span><a class="dc-name" style="color:${nameColor(r.base)}">${r.base}</a></div></td>
+        <td class="l mono"><img class="dc-mini" src="${IMG(bi.icon)}" onerror="this.style.visibility='hidden'" alt=""><span class="neg">▼</span> ${gp(buyPrice)}<span class="gp">gp</span></td>
+        <td class="l mono"><img class="dc-mini" src="${IMG(si.icon)}" onerror="this.style.visibility='hidden'" alt=""><span class="pos">▲</span> ${gp(sellPrice)}<span class="gp">gp</span></td>
+        <td class="mono mut">${abbr(cost)}<span class="gp">gp</span></td>
+        <td class="l">${liqBars()}<span class="${liq.c}" style="font-weight:600">${liq.t}</span><div class="liqsub">buy ~${fmtFill(buyT)} · sell ~${fmtFill(sellT)}</div></td>
+        <td class="mono"><b class="pos">+${abbr(profitTot)}</b><div class="profsub">${gp(Math.round(r.profitPD))} gp/dose</div></td>
+        <td class="mono"><span class="roiv pos"><span class="cr">▲</span>${roi.toFixed(1)}%</span></td>
+        <td class="mono mut"><span class="tdot"></span>${ago(Math.max(bi.last||0,si.last||0))}</td>
+      </tr>`;
+    }).join("")+`</tbody></table>`;
   document.getElementById("decantTableWrap").querySelectorAll(".alchrow").forEach(tr=>tr.onclick=()=>openDetail(+tr.dataset.id));
   if(!rows.length)document.getElementById("decantTableWrap").innerHTML=`<div class="empty">No profitable decants right now.</div>`;
 }
@@ -1951,9 +1984,6 @@ const RECIPES=[
   {p:"Air battlestaff",in:[["Battlestaff",1],["Air orb",1]]},
   {p:"Earth battlestaff",in:[["Battlestaff",1],["Earth orb",1]]},
   {p:"Fire battlestaff",in:[["Battlestaff",1],["Fire orb",1]]},
-  {p:"Yew shieldbow",in:[["Yew shieldbow (u)",1],["Bow string",1]]},
-  {p:"Magic shieldbow",in:[["Magic shieldbow (u)",1],["Bow string",1]]},
-  {p:"Maple shieldbow",in:[["Maple shieldbow (u)",1],["Bow string",1]]},
   {p:"Rune dart",in:[["Rune dart tip",1],["Feather",1]]},
   {p:"Adamant dart",in:[["Adamant dart tip",1],["Feather",1]]},
   {p:"Green dragonhide body",in:[["Green dragon leather",3]]},
@@ -1966,27 +1996,30 @@ function renderRecipes(){
   let rows=RECIPES.map(r=>{
     const prod=priceByName(r.p);
     let cost=0,missing=!prod;
-    const parts=r.in.map(([n,q])=>{const it=priceByName(n);if(!it)missing=true;else cost+=it.low*q;return (q>1?q+"× ":"")+n;});
-    if(missing)return {p:r.p,parts,missing:true};
+    const ings=r.in.map(([n,q])=>{const it=priceByName(n);if(!it)missing=true;else cost+=it.low*q;return {name:n,q,it};});
+    if(missing)return {p:r.p,ings,missing:true};
     const sell=prod.high-tax(prod.high);
     const profit=sell-cost, roi=cost>0?profit/cost*100:0;
-    return {p:r.p,parts,cost,sell,profit,roi,vol:prod.volume||0,id:prod.id,icon:prod.icon,missing:false};
+    const vol=prod.volume||0, limit=prod.limit||0;
+    return {p:r.p,ings,cost,sell,profit,roi,vol,limit,last:prod.last,id:prod.id,icon:prod.icon,missing:false};
   }).sort((a,b)=>(a.missing-b.missing)||(b.profit-a.profit));
-  document.getElementById("recipeNote").innerHTML=`<b>Recipes</b> · buy the ingredients, make the item, sell it (2% tax on the sale) · live GE prices.`;
-  document.getElementById("recipeTableWrap").innerHTML=`<table class="traintbl"><thead><tr>
-      <th class="l">Product</th><th class="l">Ingredients</th><th>Cost</th><th>Sell (after tax)</th><th>Profit each</th><th>ROI</th><th>Volume</th>
+  document.getElementById("recipeNote").innerHTML=`<b>Recipes</b> · buy the ingredients, make the item, sell it (2% tax) · live GE prices.`;
+  document.getElementById("recipeTableWrap").innerHTML=`<table class="traintbl rtbl"><thead><tr>
+      <th class="l">#</th><th class="l">Recipe</th><th>Cost</th><th class="l">Liquidity</th><th>Profit</th><th>ROI</th><th>Traded</th>
     </tr></thead><tbody>`+
-    rows.map(r=>{
-      if(r.missing)return `<tr><td class="l skname">${r.p}</td><td class="l">${r.parts.join(" + ")}</td><td colspan="5" class="mut">live price unavailable</td></tr>`;
-      const pr=r.profit>=0;
+    rows.map((r,i)=>{
+      if(r.missing)return `<tr><td class="l mut mono">${i+1}</td><td class="l"><div class="dc-trans">${r.ings.map(g=>g.name).join(" + ")} <a class="dc-name">→ ${r.p}</a></div></td><td colspan="5" class="mut">live price unavailable</td></tr>`;
+      const pr=r.profit>=0, liq=liqLabel(r.vol);
+      const sellT=(r.limit>0&&r.vol>0)?r.limit/(r.vol/24):null;
+      const ingsHtml=r.ings.map(g=>`<span class="dc-ic"><img src="${IMG(g.it.icon)}" onerror="this.style.visibility='hidden'" alt="">${g.q>1?`<b class="dc-dose">${g.q}</b>`:''}</span>`).join('<span class="dc-plus">+</span>');
       return `<tr class="alchrow" data-id="${r.id}">
-        <td class="l skname"><img class="tski" src="${IMG(r.icon)}" onerror="this.style.visibility='hidden'" alt=""><a style="color:${nameColor(r.p)}">${r.p}</a></td>
-        <td class="l mut">${r.parts.join(" + ")}</td>
-        <td class="mono">${gp(Math.round(r.cost))}</td>
-        <td class="mono mut">${gp(Math.round(r.sell))}</td>
-        <td class="mono ${pr?'pos':'neg'}"><b>${pr?'+':''}${gp(Math.round(r.profit))}</b></td>
-        <td class="mono ${pr?'pos':'neg'}">${pr?'+':''}${r.roi.toFixed(1)}%</td>
-        <td class="mono mut">${abbr(r.vol)}</td>
+        <td class="l mut mono">${i+1}</td>
+        <td class="l"><div class="dc-trans">${ingsHtml}<span class="dc-arrow">→</span><span class="dc-ic"><img src="${IMG(r.icon)}" onerror="this.style.visibility='hidden'" alt=""></span><a class="dc-name" style="color:${nameColor(r.p)}">Making ${r.p}</a></div></td>
+        <td class="mono mut">${abbr(r.cost)}<span class="gp">gp</span></td>
+        <td class="l">${liqBars()}<span class="${liq.c}" style="font-weight:600">${liq.t}</span><div class="liqsub">sell ~${fmtFill(sellT)}</div></td>
+        <td class="mono"><b class="${pr?'pos':'neg'}">${pr?'+':''}${abbr(r.profit)}</b><div class="profsub">each · sells ${abbr(r.sell)}</div></td>
+        <td class="mono"><span class="roiv ${pr?'pos':'neg'}"><span class="cr">${pr?'▲':'▼'}</span>${Math.abs(r.roi).toFixed(1)}%</span></td>
+        <td class="mono mut"><span class="tdot"></span>${ago(r.last)}</td>
       </tr>`;
     }).join("")+`</tbody></table>`;
   document.getElementById("recipeTableWrap").querySelectorAll(".alchrow").forEach(tr=>tr.onclick=()=>openDetail(+tr.dataset.id));
