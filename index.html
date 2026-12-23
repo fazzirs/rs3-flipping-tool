@@ -171,6 +171,11 @@
   .star{cursor:pointer;color:#3a3220;font-size:15px;width:17px;text-align:center;transition:color .12s}
   .star:hover{color:var(--goldDim)}
   .star.on{color:var(--gold)}
+  .pinbtn{display:inline-flex;align-items:center;cursor:pointer;color:#3a3220;width:15px;height:15px;margin-right:5px;vertical-align:middle;transition:color .12s}
+  .pinbtn svg{width:14px;height:14px}
+  .pinbtn:hover{color:var(--goldDim)}
+  .pinbtn.on{color:var(--gold)}
+  .c-fav{white-space:nowrap}
   .mono{font-variant-numeric:tabular-nums}
   .buy .tri{color:var(--green)} .sell .tri{color:var(--red)}
   .tri{font-size:9px;margin-right:4px}
@@ -938,6 +943,8 @@ function miniChart(pts){
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:90px"><path d="${line}" fill="none" stroke="${up?'#5bd98a':'#f06464'}" stroke-width="1.5"/></svg>`;
 }
 let FAV=new Set(JSON.parse(localStorage.getItem("rs3flip_fav")||"[]"));
+let PIN=new Set(JSON.parse(localStorage.getItem("rs3flip_pins")||"[]"));
+const PIN_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>';
 
 const gp=n=>n==null?"—":n.toLocaleString("en-US");
 const NAME_COLORS={red:"#e65151",blue:"#5b8dff",green:"#46cf6d",yellow:"#e6cf42",white:"#eef1f6",purple:"#b366e6",black:"#aab2c0",orange:"#e68a3c",pink:"#ef79ba",crimson:"#dd3f63",silver:"#c6cedb",gold:"#e3a63a",brown:"#bb8457",grey:"#aab2c0",gray:"#aab2c0",teal:"#39c6b2",cyan:"#45c8e0",lime:"#86d93c",maroon:"#c0506a"};
@@ -1084,6 +1091,7 @@ function render(){
     document.getElementById("loadMore").style.display="none";
     updateSortArrows(); return;
   }
+  if(PIN.size)list=[...list.filter(it=>PIN.has(it.id)),...list.filter(it=>!PIN.has(it.id))];
   const top=list.slice(0,shownLimit);
   const maxPot=Math.max(1,...top.map(t=>potOf(t)>0?potOf(t):0));
   const maxLiq=Math.max(1,...top.map(t=>t.liquidity||0));
@@ -1106,7 +1114,7 @@ function render(){
     const lowConf=(it.volume<(it.limit||50))||it.roi>60||(it.last&&(Date.now()/1000-it.last)>3600);
     let row=`<tr data-id="${it.id}">
       <td class="c-exp l"><span class="chev ${exp?'open':''}" data-exp="${it.id}">▸</span></td>
-      <td class="c-fav l"><span class="star ${FAV.has(it.id)?'on':''}" data-id="${it.id}">${FAV.has(it.id)?'★':'☆'}</span></td>
+      <td class="c-fav l"><span class="pinbtn ${PIN.has(it.id)?'on':''}" data-pin="${it.id}" title="${PIN.has(it.id)?'Unpin':'Pin to top'}">${PIN_SVG}</span><span class="star ${FAV.has(it.id)?'on':''}" data-id="${it.id}">${FAV.has(it.id)?'★':'☆'}</span></td>
       <td class="c-rank l mut mono">${i+1}</td>
       <td class="c-name name l"><img loading="eager" decoding="async" src="${IMG(it.icon)}" onerror="this.style.visibility='hidden'">
         <a style="color:${nameColor(it.name)}">${it.name}</a></td>
@@ -1155,6 +1163,8 @@ function saveView(){
 }
 
 document.getElementById("rows").addEventListener("click",e=>{
+  const p=e.target.closest(".pinbtn");
+  if(p){const id=+p.dataset.pin;if(PIN.has(id))PIN.delete(id);else PIN.add(id);localStorage.setItem("rs3flip_pins",JSON.stringify([...PIN]));render();return;}
   const c=e.target.closest(".chev");
   if(c){const id=+c.dataset.exp;if(expanded.has(id))expanded.delete(id);else expanded.add(id);render();return;}
   const s=e.target.closest(".star");
@@ -1222,7 +1232,7 @@ document.getElementById("gearMenu").addEventListener("click",e=>{
 buildSettingsMenu();applyColumns();
 
 /* ---------- backup: export / import all saved data ---------- */
-const BACKUP_KEYS=["rs3flip_fav","rs3flip_presets","rs3flip_trades","rs3flip_books","rs3flip_alerts","rs3flip_settings","rs3flip_view","rs3flip_snaps","rs3flip_mob","rs3flip_holdings","rs3flip_theme"];
+const BACKUP_KEYS=["rs3flip_fav","rs3flip_pins","rs3flip_presets","rs3flip_trades","rs3flip_books","rs3flip_alerts","rs3flip_settings","rs3flip_view","rs3flip_snaps","rs3flip_mob","rs3flip_holdings","rs3flip_theme"];
 document.getElementById("exportBtn").addEventListener("click",e=>{
   e.stopPropagation();
   const data={}; BACKUP_KEYS.forEach(k=>{const v=localStorage.getItem(k); if(v!=null)data[k]=v;});
