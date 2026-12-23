@@ -114,11 +114,11 @@
   .fnum{display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:var(--rsm);padding:7px 12px}
   .fnum span{font-size:9.5px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);font-weight:600}
   .fnum input{width:86px;background:none;border:none;color:var(--text);font-size:13.5px;outline:none;font-variant-numeric:tabular-nums}
-  /* consolidated filter group */
-  .filtergroup{gap:12px}
-  .fmini{display:flex;flex-direction:column;gap:3px;text-transform:none;letter-spacing:0}
-  .fmini span{font-size:9px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:600}
-  .fmini input{width:66px;background:var(--bg);border:1px solid var(--line);border-radius:var(--rsm);padding:5px 8px;color:var(--text);font-size:12.5px;outline:none;font-variant-numeric:tabular-nums;font-family:var(--mono)}
+  /* consolidated filter group — inline label + input, aligned to the 40px row */
+  .filtergroup{gap:14px}
+  .fmini{display:flex;flex-direction:row;align-items:center;gap:7px;text-transform:none;letter-spacing:0}
+  .fmini span{font-size:9px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:600;white-space:nowrap}
+  .fmini input{width:62px;background:var(--bg);border:1px solid var(--line);border-radius:var(--rsm);padding:6px 8px;color:var(--text);font-size:12.5px;outline:none;font-variant-numeric:tabular-nums;font-family:var(--mono)}
   .fmini input:focus{border-color:var(--gold)}
   /* custom dropdown */
   .dd{position:relative}
