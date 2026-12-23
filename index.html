@@ -760,7 +760,9 @@
 
 <script>
 const API="https://prices.runescape.wiki/api/v2/rs";
-const IMG=n=>"https://runescape.wiki/w/Special:FilePath/"+encodeURIComponent((n||"").replace(/ /g,"_"));
+// icons route through our cached edge proxy on the deployed site (same-origin, no wiki redirect); direct to the wiki locally
+const _localhost=(location.protocol==="file:"||location.hostname==="localhost"||location.hostname==="127.0.0.1");
+const IMG=n=>{const f=encodeURIComponent((n||"").replace(/ /g,"_"));return _localhost?("https://runescape.wiki/w/Special:FilePath/"+f):("/api/icon?f="+f);};
 const WIKI=n=>"https://runescape.wiki/w/"+encodeURIComponent((n||"").replace(/ /g,"_"));
 
 let MAP={},LATEST={},VOLUMES={},items=[];
