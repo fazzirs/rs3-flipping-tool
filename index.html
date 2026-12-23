@@ -411,8 +411,15 @@
   .slexp td{background:var(--rowAlt);padding:0!important}
   .slexpbox{padding:14px 18px}
   .droplist{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px 22px;margin-bottom:10px}
-  .drow{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:var(--soft);padding:2px 0}
+  .drow{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:var(--soft);padding:3px 6px;border-radius:5px}
   .drow b{font-family:var(--mono);font-variant-numeric:tabular-nums}
+  .drow.dclick{cursor:pointer}
+  .drow.dclick:hover{background:var(--rowHover)}
+  .slhead{display:flex;gap:14px;align-items:flex-start;margin-bottom:10px}
+  .slhead .monbig{width:52px;height:52px;object-fit:contain;flex:none}
+  .slname{font-family:var(--display);font-size:18px;color:var(--gold);font-weight:600}
+  .slstats{font-size:12px;margin-top:4px}
+  .slmeta{font-size:12px;margin-bottom:8px}
   .sllinks{border-top:1px solid var(--line);padding-top:9px;font-size:12.5px;color:var(--muted)}
   .sllinks a{color:var(--gold)}
 
@@ -1588,7 +1595,8 @@ const SLAYER_RAW=["Aberrant spectre","Abyssal beast","Abyssal demon","Abyssal lo
 const CAT_MASTERS={
   "Abyssal demons":"Sumona, Duradel, Kuradal, Morvran, Laniakea, Mandrith","Demons":"Kuradal, Morvran, Laniakea, Mandrith","Dust devils":"Sumona, Duradel, Kuradal, Morvran","Nechryael":"Sumona, Duradel, Kuradal, Morvran","Gargoyles":"Chaeldar, Sumona, Duradel, Kuradal","Dark beasts":"Kuradal, Morvran, Laniakea","Dragons":"Duradel, Kuradal, Morvran, Laniakea","Aberrant spectres":"Chaeldar, Sumona, Duradel, Kuradal","Bloodveld":"Vannaka, Chaeldar, Sumona, Duradel, Kuradal","Kurask":"Chaeldar, Sumona, Duradel, Kuradal","Strykewyrms":"Kuradal, Morvran, Laniakea","Airut":"Duradel, Kuradal, Morvran, Laniakea","Mammoths":"Kuradal, Morvran, Laniakea, Mandrith","Ripper demons":"Kuradal, Morvran, Laniakea, Mandrith","Soulgazers":"Kuradal, Morvran, Laniakea, Mandrith","Edimmu":"Duradel, Kuradal, Morvran, Laniakea","Spiritual creatures":"Chaeldar, Sumona, Duradel, Kuradal, Morvran","Ganodermic creatures":"Duradel, Kuradal, Morvran","Jadinkos":"Sumona, Duradel, Kuradal","Turoth":"Vannaka, Chaeldar, Sumona, Duradel","Wyverns":"Chaeldar, Sumona, Duradel, Kuradal","Basilisks":"Vannaka, Chaeldar, Sumona","Cave crawlers":"Turael, Mazchna, Vannaka","Crawling hands":"Turael, Mazchna","Banshees":"Turael, Mazchna, Vannaka","Cockatrice":"Turael, Mazchna, Vannaka","Dinosaurs":"Laniakea","Scabarites":"Duradel, Kuradal, Morvran","Akhs":"—"
 };
-const MOB={},slayerExp=new Set(); let mobQueue=[],mobActive=0,mobObs=null,mobDirty=null;
+const MOB=(()=>{try{return JSON.parse(localStorage.getItem("rs3flip_mob")||"{}");}catch(e){return {};}})();
+const slayerExp=new Set(); let mobQueue=[],mobActive=0,mobObs=null,mobDirty=null,mobAllQueued=false;
 function weakClass(w){const s=(w||"").toLowerCase();if(s.includes("magic")||s.includes("air")||s.includes("earth")||s.includes("water")||s.includes("fire"))return "wk-mage";if(s.includes("arrow")||s.includes("ranged")||s.includes("bolt"))return "wk-range";if(s.includes("stab")||s.includes("slash")||s.includes("crush")||s.includes("melee"))return "wk-melee";return "wk-none";}
 function rarityProb(r){r=(r||"").toLowerCase().replace(/,/g,"").replace(/~/g,"").trim();if(!r)return null;if(r.includes("always"))return 1;let m=r.match(/([0-9.]+)\s*\/\s*([0-9.]+)/);if(m)return (+m[1])/(+m[2]);m=r.match(/1\/([0-9.]+)/);if(m)return 1/(+m[1]);if(r.includes("very rare"))return 1/512;if(r.includes("rare"))return 1/128;if(r.includes("uncommon"))return 1/32;if(r.includes("common"))return 1/8;return null;}
 function qtyAvg(q){q=(""+(q||"1")).replace(/,/g,"").split(/;|\(/)[0].trim();let m=q.match(/([0-9.]+)\s*[-–]\s*([0-9.]+)/);if(m)return (+m[1]+ +m[2])/2;m=q.match(/([0-9.]+)/);return m?+m[1]:1;}
@@ -1598,47 +1606,62 @@ function parseMon(wt){
   const weak=g(/\|\s*weakness\s*=\s*([^\n|]+)/i);
   const catRaw=g(/\|\s*slayercat\s*=\s*([^\n|]+)/i);
   const cat=catRaw?catRaw.split(",")[0].trim():null;
+  const slayxp=g(/\|\s*slayxp\s*=\s*([0-9.]+)/i);
+  const clvl=g(/\|\s*(?:combat|level)\s*=\s*([0-9]+)/i);
+  const lp=g(/\|\s*lifepoints\s*=\s*([0-9,]+)/i);
+  const examine=g(/\|\s*examine\s*=\s*([^\n|]+)/i);
   const drops=[]; const re=/\{\{DropsLine\s*\|([^}]*)\}\}/g; let m;
   while((m=re.exec(wt))){
     const o={}; m[1].split("|").forEach(p=>{const i=p.indexOf("=");if(i>0)o[p.slice(0,i).trim().toLowerCase()]=p.slice(i+1).trim();});
     if(!o.name)continue;
     drops.push({name:o.name.replace(/\[\[|\]\]/g,"").split("|")[0].trim(),q:qtyAvg(o.quantity),prob:rarityProb(o.rarity),rarity:(o.rarity||"").replace(/,/g,"")});
   }
-  return {lvl:lvl?+lvl:null,weak:weak||"Unknown",cat,drops};
+  return {lvl:lvl?+lvl:null,weak:weak||"Unknown",cat,slayxp:slayxp?+slayxp:null,clvl:clvl?+clvl:null,lp:lp||null,examine:examine||"",drops};
 }
 function mobCalc(name){
   const d=MOB[name]; if(!d||d.err)return d;
+  const tax=p=>p>=50?Math.floor(p*0.02):0;
   let ev=0,best=null;
   d.priced=d.drops.map(x=>{
-    let price=null;
+    let price=null,id=null;
     if(x.name==="Coins")price=1;
-    else{const it=priceByName(x.name);price=it?it.high:null;}
-    const each=price!=null?Math.round(price*x.q):null;
-    if(price!=null&&x.prob!=null)ev+=x.prob*price*x.q;
+    else{const it=priceByName(x.name);if(it){price=it.high;id=it.id;}}
+    const net=price!=null?(x.name==="Coins"?price:price-tax(price)):null; // loot sold on GE, after 2% tax
+    const each=net!=null?Math.round(net*x.q):null;
+    if(net!=null&&x.prob!=null)ev+=x.prob*net*x.q;
     if(each!=null&&x.prob!=null&&(!best||each>best.each))best={name:x.name,each};
-    return Object.assign({},x,{price,each});
+    return Object.assign({},x,{price,id,each});
   });
   d.ev=Math.round(ev); d.best=best; d.masters=d.cat&&CAT_MASTERS[d.cat]?CAT_MASTERS[d.cat]:(d.cat?("via "+d.cat):"—");
   return d;
 }
+function saveMobCache(){try{const c={};for(const n in MOB){const d=MOB[n];if(d&&!d.err)c[n]={lvl:d.lvl,weak:d.weak,cat:d.cat,slayxp:d.slayxp,clvl:d.clvl,lp:d.lp,examine:d.examine,drops:d.drops};}localStorage.setItem("rs3flip_mob",JSON.stringify(c));}catch(e){}}
+let mobSaveT=null;
 async function fetchMon(name){
   try{
     const r=await getJSON("https://runescape.wiki/api.php?action=parse&page="+encodeURIComponent(name.replace(/ /g,"_"))+"&prop=wikitext&format=json&formatversion=2&origin=*");
     const wt=(r.parse&&r.parse.wikitext)||""; MOB[name]=parseMon(wt); mobCalc(name);
+    if(mobSaveT)clearTimeout(mobSaveT); mobSaveT=setTimeout(saveMobCache,1500);
   }catch(e){ MOB[name]={err:true}; }
   scheduleSlayerRender();
 }
 function pumpMob(){while(mobActive<3&&mobQueue.length){const n=mobQueue.shift();mobActive++;fetchMon(n).finally(()=>{mobActive--;pumpMob();});}}
 function scheduleSlayerRender(){ if(mobDirty)return; mobDirty=setTimeout(()=>{mobDirty=null; if(!document.getElementById("viewSlayer").hidden)renderSlayer();},180); }
 let slayerSort="profit";
+const SORT_LABEL={profit:"Profit",level:"Slayer level",name:"Name"};
 function renderSlayer(){
-  document.getElementById("slayerNote").innerHTML=`<img class="tski" src="${IMG('Slayer-icon.png')}" onerror="this.style.display='none'" alt="">All <b>slayer monsters</b> (${SLAYER_RAW.length}) · slayer level · weakness · assigning masters (by category) · <b>full drop table priced live from the GE</b> · profit/kill = Σ drop rate × live value. <span class="mut">Loads from the wiki as you scroll. Click a monster for its full drops + map.</span> <button class="btn2" id="slSort" style="padding:4px 10px;font-size:12px">Sort: ${slayerSort==="profit"?"Profit":"Name"}</button>`;
+  // recompute live prices for every loaded monster so profit tracks the market
+  for(const n in MOB)if(MOB[n]&&!MOB[n].err)mobCalc(n);
+  // background-load the whole list once so ranking + master filter are complete (cached after)
+  if(!mobAllQueued){mobAllQueued=true;SLAYER_RAW.forEach(n=>{if(!MOB[n]&&!mobQueue.includes(n))mobQueue.push(n);});pumpMob();}
+  const loadedN=SLAYER_RAW.filter(n=>MOB[n]&&!MOB[n].err).length;
+  document.getElementById("slayerNote").innerHTML=`<img class="tski" src="${IMG('Slayer-icon.png')}" onerror="this.style.display='none'" alt="">All <b>slayer monsters</b> · <b>full drop table priced live from the GE</b> · profit/kill = Σ drop rate × live value (after 2% tax). <span class="mut">${loadedN<SLAYER_RAW.length?`loading ${loadedN}/${SLAYER_RAW.length} from the wiki…`:`${loadedN} monsters loaded`} · click a monster for drops + map.</span> <button class="btn2" id="slSort" style="padding:4px 10px;font-size:12px">Sort: ${SORT_LABEL[slayerSort]}</button>`;
   const q=(document.getElementById("slayerQ").value||"").trim().toLowerCase();
   const master=document.getElementById("masterSel").value;
-  if(master!=="all"){ SLAYER_RAW.forEach(n=>{if(!MOB[n]&&!mobQueue.includes(n))mobQueue.push(n);}); pumpMob(); }
   let names=SLAYER_RAW.filter(n=>!q||n.toLowerCase().includes(q));
   if(master!=="all")names=names.filter(n=>MOB[n]&&!MOB[n].err&&(MOB[n].masters||"").indexOf(master)>=0);
   if(slayerSort==="profit")names.sort((a,b)=>((MOB[b]&&MOB[b].ev)||-1)-((MOB[a]&&MOB[a].ev)||-1));
+  else if(slayerSort==="level")names.sort((a,b)=>((MOB[b]&&MOB[b].lvl)||-1)-((MOB[a]&&MOB[a].lvl)||-1));
   else names.sort();
   const body=names.map(name=>{
     const d=MOB[name], exp=slayerExp.has(name);
@@ -1655,9 +1678,14 @@ function renderSlayer(){
       <td class="mono ${loaded&&d.ev>0?'pos':'mut'}">${loaded?(d.ev>0?'+'+abbr(d.ev):'—'):cell('')}</td>
     </tr>`;
     if(exp&&loaded){
-      const dl=(d.priced||[]).slice().sort((a,b)=>(b.each||0)-(a.each||0)).map(x=>`<div class="drow"><span>${x.name}${x.q>1?' ×'+Math.round(x.q):''} <span class="mut">(${x.prob!=null?(x.prob>=1?'always':'1/'+Math.round(1/x.prob)):x.rarity||'?'})</span></span><b class="${x.each!=null?'':'mut'}">${x.each!=null?gp(x.each):'—'}</b></div>`).join("");
+      const dl=(d.priced||[]).slice().sort((a,b)=>(b.each||0)-(a.each||0)).map(x=>`<div class="drow${x.id?' dclick':''}"${x.id?` data-did="${x.id}"`:''}><span>${x.name}${x.q>1?' ×'+Math.round(x.q):''} <span class="mut">(${x.prob!=null?(x.prob>=1?'always':'1/'+Math.round(1/x.prob)):x.rarity||'?'})</span></span><b class="${x.each!=null?'':'mut'}">${x.each!=null?gp(x.each):'—'}</b></div>`).join("");
       row+=`<tr class="slexp"><td colspan="7"><div class="slexpbox">
-        <div class="slmeta mut">Slayer category: <b>${d.cat||'—'}</b> · ${d.drops.length} drops · profit/kill ${d.ev>0?'+'+gp(d.ev):'—'} (Σ rate × live value)</div>
+        <div class="slhead"><img class="monbig" src="${IMG(name+'.png')}" onerror="this.onerror=null;this.src='${IMG('Slayer-icon.png')}'" alt="">
+          <div><div class="slname">${name}</div><div class="mut" style="font-size:12px">${d.examine||""}</div>
+          <div class="slstats mut">Slayer lvl <b>${d.lvl||'—'}</b> · ${d.slayxp?`<b>${d.slayxp}</b> Slayer xp · `:''}${d.clvl?`combat <b>${d.clvl}</b> · `:''}${d.lp?`<b>${gp(d.lp.replace(/,/g,'')*1)}</b> LP · `:''}category <b>${d.cat||'—'}</b></div>
+          <div class="slstats">Masters: <b style="color:var(--gold)">${d.masters||'—'}</b></div></div>
+        </div>
+        <div class="slmeta mut">${d.drops.length} drops · profit/kill ${d.ev>0?'<b class="pos">+'+gp(d.ev)+'</b>':'—'} (Σ rate × live value, after tax) · click a drop to view its item page</div>
         <div class="droplist">${dl||'<span class="mut">No drop data.</span>'}</div>
         <div class="sllinks"><a href="${WIKI(name)}" target="_blank" rel="noopener">Wiki page ↗</a> · <a href="${WIKI(name)}#Locations" target="_blank" rel="noopener">Location / map ↗</a></div>
       </div></td></tr>`;
@@ -1670,7 +1698,8 @@ function renderSlayer(){
   document.getElementById("slayerTableWrap").innerHTML=emptyMsg+`<table class="traintbl"${!names.length?' style="display:none"':''}><thead><tr>
       <th class="l"></th><th class="l">Monster</th><th>Slayer</th><th class="l">Weakness</th><th class="l">Masters</th><th class="l">Best drop (live)</th><th>Profit / kill</th>
     </tr></thead><tbody>${body}</tbody></table>`;
-  const sb=document.getElementById("slSort"); if(sb)sb.onclick=()=>{slayerSort=slayerSort==="profit"?"name":"profit";renderSlayer();};
+  const sb=document.getElementById("slSort"); if(sb)sb.onclick=()=>{slayerSort=slayerSort==="profit"?"level":slayerSort==="level"?"name":"profit";renderSlayer();};
+  document.getElementById("slayerTableWrap").querySelectorAll(".dclick").forEach(el=>el.onclick=e=>{e.stopPropagation();openDetail(+el.dataset.did);});
   document.getElementById("slayerTableWrap").querySelectorAll(".slrow").forEach(tr=>tr.onclick=()=>{
     const n=tr.dataset.mon.replace(/&quot;/g,'"');
     if(slayerExp.has(n))slayerExp.delete(n); else {slayerExp.add(n); if(!MOB[n]&&!mobQueue.includes(n)){mobQueue.unshift(n);pumpMob();}}
