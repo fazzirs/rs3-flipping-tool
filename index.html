@@ -1031,6 +1031,17 @@ async function loadServerChanges(){
     SRV_CHANGES=out; SRV_CHANGE_AGE=d.ageH||0;
   }catch(e){ /* keep local snapshot fallback */ }
 }
+// real market-index history + unusual-volume radar from the watcher
+let SRV_INDEX=[], SRV_HEATING=[], lastMktExtra=0;
+async function loadMarketExtras(){
+  if(Date.now()-lastMktExtra<60000)return; lastMktExtra=Date.now();
+  try{
+    const [ri,rh]=await Promise.all([fetch(WORKER_BASE+"/index"),fetch(WORKER_BASE+"/heating")]);
+    const di=await ri.json(), dh=await rh.json();
+    SRV_INDEX=(di.index||[]).map(p=>({t:p.t,idx:p.v*10})); // worker base 100 → our baseline 1000
+    SRV_HEATING=dh.heating||[];
+  }catch(e){ lastMktExtra=0; }
+}
 function todayStr(){const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
 function loadSnapshots(){
   let s={};try{s=JSON.parse(localStorage.getItem("rs3flip_snaps")||"{}");}catch(e){}
@@ -1449,7 +1460,9 @@ function renderNav(active){
   renderSidebar(active);
   if(typeof checkAlerts==="function")checkAlerts();
 }
+let curView="finder";
 function showView(v){
+  curView=v;
   if(v.indexOf("top:")===0){
     const name=v.slice(4);
     for(const k in VIEWS)document.getElementById(VIEWS[k]).hidden=(k!=="finder");
@@ -1963,8 +1976,10 @@ function trackIndex(){
   try{localStorage.setItem("rs3flip_mktintra",JSON.stringify(MKT_INTRA));}catch(e){}
 }
 function idxGraph(){
-  const series=MKT_INTRA;
-  if(!series||series.length<2)return `<div class="mut" style="padding:30px 0;text-align:center">The index chart builds as prices update — give it a minute, and it fills in while the tool's open (kept across visits).</div>`;
+  // prefer the server-tracked market index (whole catalog, 24/7, survives closes); fall back to local intraday
+  const useSrv=SRV_INDEX&&SRV_INDEX.length>=2;
+  const series=useSrv?SRV_INDEX:MKT_INTRA;
+  if(!series||series.length<2)return `<div class="mut" style="padding:30px 0;text-align:center">The index chart builds from the live market watcher — give it a few minutes of history to fill in.</div>`;
   const vals=series.map(p=>p.idx); const W=1000,H=170,padT=12,padB=14;
   let mn=Math.min(...vals,1000),mx=Math.max(...vals,1000); const pad=(mx-mn)*0.12||0.5; mn-=pad;mx+=pad;
   const X=i=>i/(series.length-1)*W, Y=v=>padT+(1-(v-mn)/((mx-mn)||1))*(H-padT-padB);
@@ -2015,8 +2030,20 @@ function renderMarket(){
     <div class="mktmovers">
       <div class="mktcol"><div class="dd-head">Top risers (24h)</div>${moversHtml(true)}</div>
       <div class="mktcol"><div class="dd-head">Top fallers (24h)</div>${moversHtml(false)}</div>
+    </div>
+    <div class="mktcol" style="margin-top:14px">
+      <div class="dd-head">Heating up <span class="mut" style="font-weight:400">· trading far faster than normal</span></div>
+      ${heatingHtml()}
     </div>`;
   document.querySelectorAll("#marketBody .mvrow").forEach(el=>el.onclick=()=>openDetail(+el.dataset.id));
+  // pull the server index + volume radar, then repaint once they arrive
+  loadMarketExtras().then(()=>{ if(curView==="market")renderMarket(); });
+}
+function heatingHtml(){
+  if(!SRV_HEATING||!SRV_HEATING.length)return `<div class="mut" style="padding:8px 0;font-size:12px">Nothing unusual right now. This flags items suddenly trading much faster than their own normal pace (events, flipper activity). Builds over the first ~15 min and updates live.</div>`;
+  const byId={}; items.forEach(it=>byId[it.id]=it);
+  return SRV_HEATING.slice(0,10).map(h=>{const it=byId[h.id]; if(!it)return "";
+    return `<div class="mvrow" data-id="${it.id}"><img class="tski" src="${IMG(it.icon)}" onerror="this.style.visibility='hidden'" alt=""><span class="mvn">${it.name}</span><span class="mono mut">${gp(it.low)}</span><span class="mono pos">▲ ${h.rate.toFixed(1)}× volume</span></div>`;}).join("");
 }
 function moversHtml(up){
   // filter out data artifacts: need real volume, a sane price, and a believable move

@@ -44,8 +44,10 @@ async function poll(env) {
   try { state = JSON.parse(await env.DUMPS.get("state")) || {}; } catch (e) {}
   try { snaps = JSON.parse(await env.DUMPS.get("snaps")) || []; } catch (e) {}
   const hist = state.hist || {};
+  const vprev = state.vprev || {};   // last daily-volume reading per item
+  const vhist = state.vhist || {};   // rolling per-poll trade counts (volume deltas)
 
-  // roll the short price window forward for every liquid item
+  // roll the short price + trade-rate windows forward for every liquid item
   for (const id in L) {
     const p = L[id]; if (p.low == null) continue;
     if ((V[id] || 0) < MIN_VOL) continue;
@@ -53,8 +55,14 @@ async function poll(env) {
     arr.push(p.low);
     while (arr.length > WINDOW) arr.shift();
     hist[id] = arr;
+    const cv = V[id] || 0, pv = vprev[id];
+    if (pv != null) {                // trades since last poll; ignore the daily reset (negative)
+      const dv = cv - pv;
+      if (dv >= 0) { const dh = vhist[id] || []; dh.push(dv); while (dh.length > WINDOW) dh.shift(); vhist[id] = dh; }
+    }
+    vprev[id] = cv;
   }
-  for (const id in hist) { if ((V[id] || 0) < MIN_VOL) delete hist[id]; }
+  for (const id in hist) { if ((V[id] || 0) < MIN_VOL) { delete hist[id]; delete vhist[id]; delete vprev[id]; } }
 
   // stage 1: cheap mover scan from our own rolling history
   const fallers = [], risers = [];
@@ -104,10 +112,32 @@ async function poll(env) {
     state.changeAgeH = +((now - ref.t) / 3600000).toFixed(1);
   }
 
-  state.hist = hist; state.dumps = dumps; state.pumps = pumps; state.changes = changes; state.updated = now;
+  // #4: unusual-volume radar — items trading far faster than their own normal rate
+  const heating = [];
+  for (const id in vhist) {
+    const dh = vhist[id]; if (dh.length < 6) continue;
+    const cur = dh[dh.length - 1], med = median(dh.slice(0, -1));
+    if (med > 0 && cur >= med * 3 && cur >= 30) heating.push({ id: +id, rate: +(cur / med).toFixed(2), cur: L[id] ? L[id].low : null, vol: V[id] || 0, score: cur / med });
+  }
+  heating.sort((a, b) => b.score - a.score);
+
+  // #5: real market index history (basket = items in the oldest snapshot, base 100)
+  let index = [];
+  if (snaps.length) {
+    const base = snaps[0].p;
+    index = snaps.map(s => {
+      let sum = 0, n = 0;
+      for (const id in base) { const b = base[id], c = s.p[id]; if (b && c) { sum += c / b; n++; } }
+      return { t: s.t, v: n ? +((sum / n) * 100).toFixed(2) : 100 };
+    });
+  }
+
+  state.hist = hist; state.vprev = vprev; state.vhist = vhist;
+  state.dumps = dumps; state.pumps = pumps; state.changes = changes;
+  state.heating = heating.slice(0, 30); state.index = index; state.updated = now;
   await env.DUMPS.put("state", JSON.stringify(state));
   if (snapsDirty) await env.DUMPS.put("snaps", JSON.stringify(snaps));
-  return { dumps: dumps.length, pumps: pumps.length, changes: Object.keys(changes).length };
+  return { dumps: dumps.length, pumps: pumps.length, changes: Object.keys(changes).length, heating: heating.length, index: index.length };
 }
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json", "Cache-Control": "public, max-age=30" };
@@ -120,7 +150,9 @@ export default {
     if (url.pathname === "/dumps") { const s = await readState(env); return new Response(JSON.stringify({ updated: s.updated || 0, dumps: s.dumps || [] }), { headers: CORS }); }
     if (url.pathname === "/pumps") { const s = await readState(env); return new Response(JSON.stringify({ updated: s.updated || 0, pumps: s.pumps || [] }), { headers: CORS }); }
     if (url.pathname === "/changes") { const s = await readState(env); return new Response(JSON.stringify({ updated: s.updated || 0, ageH: s.changeAgeH || 0, changes: s.changes || {} }), { headers: CORS }); }
+    if (url.pathname === "/heating") { const s = await readState(env); return new Response(JSON.stringify({ updated: s.updated || 0, heating: s.heating || [] }), { headers: CORS }); }
+    if (url.pathname === "/index") { const s = await readState(env); return new Response(JSON.stringify({ updated: s.updated || 0, index: s.index || [] }), { headers: CORS }); }
     if (url.pathname === "/scan") { const d = await poll(env); return new Response(JSON.stringify({ ran: true, ...d }), { headers: CORS }); }
-    return new Response("rs3 market watcher — GET /dumps /pumps /changes", { headers: { ...CORS, "Content-Type": "text/plain" } });
+    return new Response("rs3 market watcher — GET /dumps /pumps /changes /heating /index", { headers: { ...CORS, "Content-Type": "text/plain" } });
   }
 };
