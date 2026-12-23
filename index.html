@@ -263,6 +263,7 @@
   .tn-name{font-weight:600}
   .t-part{color:#c9a0e0}
   .listline{font-size:11px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
+  .qcap{font-size:10px;color:var(--muted);font-weight:400}
   /* themed modal */
   .modalov{position:fixed;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;z-index:200;animation:fade .12s ease}
   @keyframes fade{from{opacity:0}to{opacity:1}}
@@ -1418,12 +1419,13 @@ function renderTrades(){
     }
     actions+=`<button class="del" data-act="edit" data-id="${t.id}" title="Edit trade">⋯</button><button class="del" data-act="del" data-id="${t.id}" title="Delete trade">✕</button>`;
     const soldCls=(c.soldQty>=t.qty&&t.qty>0)?'pos':(c.soldQty>0?'t-part':'mut');
+    const open=t.status!=="sold";
     const listing=((t.status==="selling"||t.status==="partial")&&c.remaining>0&&t.sellPrice)?`<div class="listline">listing <b>${gp(c.remaining)}</b> @ <b class="t-part">${gp(t.sellPrice)}</b> gp</div>`:'';
     let row=`<tr>
       <td class="l tname"><img class="t-ic" src="${IMG((live&&live.icon)||t.icon||t.item+'.png')}" onerror="this.style.visibility='hidden'" alt=""><span class="tn-name" style="color:${nameColor(t.item)}">${t.item}</span></td>
-      <td class="mono">${gp(t.qty)}</td>
+      <td class="mono">${gp(open?c.remaining:t.qty)}${(open&&c.soldQty>0)?`<div class="qcap">of ${gp(t.qty)}</div>`:''}</td>
       <td class="mono price">${gp(t.buy)}</td>
-      <td class="mono" style="color:var(--gold)">${abbr(c.invested)}</td>
+      <td class="mono" style="color:var(--gold)">${abbr(t.buy*(open?c.remaining:t.qty))}</td>
       <td class="l"><span class="stbadge ${statusCls}">${STATUS_LABEL[t.status]}</span>${listing}</td>
       <td class="mono ${soldCls}">${soldStr}</td>
       <td class="mono">${profitStr}</td>
