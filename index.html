@@ -1397,7 +1397,7 @@ function renderTrades(){
     else if(t.status==="selling"||t.status==="partial"){
       actions=`<button class="btn tbtn" data-act="fill" data-id="${t.id}">＋ Record fill</button><button class="btn2 tbtn" data-act="reprice" data-id="${t.id}">Reprice</button>`+(c.soldQty>0||c.remaining===0?`<button class="btn2 tbtn" data-act="sold" data-id="${t.id}">✓ Mark sold</button>`:"");
     }
-    actions+=`<button class="del" data-act="del" data-id="${t.id}" title="Delete">✕</button>`;
+    actions+=`<button class="del" data-act="edit" data-id="${t.id}" title="Edit trade">⋯</button><button class="del" data-act="del" data-id="${t.id}" title="Delete trade">✕</button>`;
     const soldCls=(c.soldQty>=t.qty&&t.qty>0)?'pos':(c.soldQty>0?'t-part':'mut');
     const listing=((t.status==="selling"||t.status==="partial")&&c.remaining>0&&t.sellPrice)?`<div class="listline">listing <b>${gp(c.remaining)}</b> @ <b class="t-part">${gp(t.sellPrice)}</b> gp</div>`:'';
     let row=`<tr>
@@ -1413,7 +1413,7 @@ function renderTrades(){
     if((t.sells||[]).length){
       const hist=t.sells.map((s,si)=>{
         const taxEach=sellTax(s.price), prof=(s.price-taxEach)*s.qty - t.buy*s.qty;
-        return `<div class="histline"><span>Sold <b>${gp(s.qty)}</b> @ ${gp(s.price)} gp <span class="mut">(−${abbr(taxEach*s.qty)} tax)</span></span><span class="histp ${prof>=0?'pos':'neg'}">${prof>=0?'+':''}${abbr(prof)}<button class="histdel" data-act="delsell" data-id="${t.id}" data-si="${si}" title="Remove this sale">✕</button></span></div>`;
+        return `<div class="histline"><span>Sold <b>${gp(s.qty)}</b> @ ${gp(s.price)} gp <span class="mut">(−${abbr(taxEach*s.qty)} tax)</span></span><span class="histp ${prof>=0?'pos':'neg'}">${prof>=0?'+':''}${abbr(prof)}<button class="histdel" data-act="editsell" data-id="${t.id}" data-si="${si}" title="Edit this sale">✎</button><button class="histdel" data-act="delsell" data-id="${t.id}" data-si="${si}" title="Remove this sale">✕</button></span></div>`;
       }).join("");
       row+=`<tr class="histrow"><td colspan="8"><div class="histbox"><div class="histh">Sales history</div>${hist}</div></td></tr>`;
     }
@@ -1463,6 +1463,21 @@ document.getElementById("tradeRows").addEventListener("click",e=>{
   }
   else if(act==="sold"){t.status="sold";}
   else if(act==="delsell"){const si=+b.dataset.si;t.sells.splice(si,1);if(t.status==="sold")t.status="partial";if(!t.sells.length&&t.status==="partial")t.status="selling";}
+  else if(act==="edit"){
+    const c=tradeCalc(t);
+    const nm=prompt("Item name:",t.item); if(nm===null)return;
+    if(nm.trim()){t.item=nm.trim();const m=items.find(x=>x.name.toLowerCase()===t.item.toLowerCase());if(m)t.icon=m.icon;}
+    const qy=+prompt("Quantity bought:",t.qty);
+    if(qy>0){ if(qy<c.soldQty)alert("Quantity can't be below what's already sold ("+gp(c.soldQty)+").");else t.qty=qy; }
+    const by=prompt("Buy price each:",t.buy); if(by!==null&&+by>=0)t.buy=+by;
+  }
+  else if(act==="editsell"){
+    const si=+b.dataset.si, s=t.sells[si]; if(!s)return;
+    const c=tradeCalc(t), otherSold=c.soldQty-s.qty, maxQ=t.qty-otherSold;
+    const q=+prompt("Quantity sold (max "+gp(maxQ)+"):",s.qty); if(q>0)s.qty=Math.min(q,maxQ);
+    const p=prompt("Sold price each:",s.price); if(p!==null&&+p>0)s.price=+p;
+    if(t.status==="sold"&&tradeCalc(t).remaining>0)t.status="partial";
+  }
   saveTrades();renderTrades();
 });
 
