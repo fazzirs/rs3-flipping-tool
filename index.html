@@ -53,10 +53,20 @@
   .navgroup .gic{width:15px;height:15px;margin-right:7px;flex:none}
   .navgroup:hover{color:var(--soft)}
   .navgroup.on{color:var(--gc);border-bottom-color:var(--gc)}
-  .subnav{border-bottom:1px solid var(--line);background:var(--bg2)}
-  .subnav-in{max-width:1340px;margin:0 auto;display:flex;gap:6px;padding:9px 22px;flex-wrap:wrap}
-  .subnav .tab.on{border-color:var(--gc);color:var(--gc)}
   .tabs{display:flex;gap:6px;margin-left:auto}
+  /* app layout: left sidebar + main */
+  .app{display:flex;align-items:flex-start;max-width:1560px;margin:0 auto;width:100%}
+  .sidebar{flex:none;width:214px;border-right:1px solid var(--line);padding:16px 10px 40px;position:sticky;top:0;align-self:stretch}
+  .appmain{flex:1;min-width:0}
+  .sbsec{margin-bottom:16px}
+  .sbhead{font-size:10px;text-transform:uppercase;letter-spacing:.9px;color:var(--gc);font-weight:700;padding:4px 10px 7px;opacity:.9}
+  .sbitem{display:flex;align-items:center;gap:10px;width:100%;background:none;border:none;color:var(--soft);
+    font-family:var(--ui);font-size:13.5px;font-weight:500;text-align:left;padding:8px 10px;border-radius:var(--rsm);cursor:pointer;transition:background .12s,color .12s}
+  .sbitem:hover{background:var(--rowHover);color:var(--text)}
+  .sbitem.on{background:var(--panel2);color:var(--gc);font-weight:600;box-shadow:inset 2px 0 0 var(--gc)}
+  .sbitem .nic{width:17px;height:17px;flex:none}
+  .sblab{flex:1}
+  @media(max-width:760px){.sidebar{display:none}}
   .tab{font-family:var(--ui);background:var(--bg2);border:1px solid var(--line);color:var(--soft);
     border-radius:var(--rsm);padding:8px 15px;font-size:13px;font-weight:600;cursor:pointer;transition:border-color .12s,color .12s}
   .tab:hover{border-color:var(--goldDim);color:var(--text)}
@@ -425,10 +435,13 @@
     <div class="status" id="status">Loading…</div>
   </div>
   <nav class="navgroups" id="navGroups"></nav>
-</div>
-<div class="subnav"><div class="subnav-in" id="navTabs"></div></div></header>
+</div></header>
 
 <div class="ticker"><div class="ticker-track" id="ticker"></div></div>
+
+<div class="app">
+<aside class="sidebar" id="sidebar"></aside>
+<main class="appmain">
 
 <div id="viewFinder">
 <div class="toolbar">
@@ -588,6 +601,9 @@
 </div>
 
 <div id="viewItem" hidden></div>
+
+</main>
+</div><!-- /app -->
 
 <footer>
   Live data from the official RuneScape Wiki prices API (<code>prices.runescape.wiki</code>). Prices refresh every 6s.
@@ -1104,12 +1120,31 @@ const VIEWS={finder:"viewFinder",trades:"viewTrades",alerts:"viewAlerts",train:"
 const VIEW_RENDER={trades:renderTrades,alerts:renderAlerts,train:renderTraining,alch:renderAlch,decant:renderDecant,recipes:renderRecipes,dump:renderDump};
 let curGroup=0;
 function groupOf(v){for(let i=0;i<NAV.length;i++)if(NAV[i].tabs.some(t=>t[0]===v))return i;return curGroup;}
+const TAB_IC={
+  finder:'<svg class="nic" viewBox="0 0 16 16"><path d="M1 11l4-4 3 3 6-6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 4h3v3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  trades:'<svg class="nic" viewBox="0 0 16 16"><rect x="2.5" y="2" width="11" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5 5.5h6M5 8h6M5 10.5h4" stroke="currentColor" stroke-width="1.2"/></svg>',
+  alerts:'<svg class="nic" viewBox="0 0 16 16"><path d="M8 2a4 4 0 00-4 4c0 3-1.5 4-1.5 4h11S12 9 12 6a4 4 0 00-4-4z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6.5 13a1.5 1.5 0 003 0" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>',
+  alch:'<svg class="nic" viewBox="0 0 16 16"><path d="M6 2h4M6.5 2v4L3 11.5A1.5 1.5 0 004.3 14h7.4A1.5 1.5 0 0013 11.5L9.5 6V2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
+  decant:'<svg class="nic" viewBox="0 0 16 16"><path d="M6 2h4M7 2v3L4 11a1.5 1.5 0 001.3 2.2h5.4A1.5 1.5 0 0012 11L9 5V2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>',
+  recipes:'<svg class="nic" viewBox="0 0 16 16"><path d="M3 3h5a2 2 0 012 2v9a2 2 0 00-2-2H3zM13 3H8a2 2 0 00-2 2v9a2 2 0 012-2h5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+  dump:'<svg class="nic" viewBox="0 0 16 16"><path d="M1 5l4 4 3-3 6 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 9v3h-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  train:GIC.pulse,
+  "top:Risers":'<svg class="nic" viewBox="0 0 16 16"><path d="M2 12l4-4 3 2 5-6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  "top:Fallers":'<svg class="nic" viewBox="0 0 16 16"><path d="M2 4l4 4 3-2 5 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  "top:Most Traded":'<svg class="nic" viewBox="0 0 16 16"><path d="M8 1.5c1 3-2 3.5-2 6a2 2 0 004 0c0-1-.3-1.6-.6-2.2C10.3 6 12 7.8 12 10a4 4 0 11-8 0c0-3.3 3-5 4-8.5z" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>',
+  "top:Most Expensive":'<svg class="nic" viewBox="0 0 16 16"><path d="M4 2.5h8l3 4-7 8-7-8z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>'
+};
+function renderSidebar(active){
+  const el=document.getElementById("sidebar"); if(!el)return;
+  el.innerHTML=NAV.map(grp=>`<div class="sbsec"><div class="sbhead" style="--gc:${grp.col}">${grp.g}</div>`+
+    grp.tabs.map(([id,lab])=>`<button class="sbitem ${id===active?'on':''}" data-view="${id}" style="--gc:${grp.col}">${TAB_IC[id]||''}<span class="sblab">${lab}</span>${id==="alerts"?'<span id="alertBadge" class="badge2" style="display:none">0</span>':''}</button>`).join("")+`</div>`).join("");
+  el.querySelectorAll(".sbitem").forEach(b=>b.onclick=()=>showView(b.dataset.view));
+}
 function renderNav(active){
   curGroup=groupOf(active);
   document.getElementById("navGroups").innerHTML=NAV.map((grp,i)=>`<button class="navgroup ${i===curGroup?'on':''}" data-gi="${i}" style="--gc:${grp.col}">${grp.ic}${grp.g}</button>`).join("");
-  document.getElementById("navTabs").innerHTML=NAV[curGroup].tabs.map(([id,lab])=>`<button class="tab ${id===active?'on':''}" data-view="${id}" style="--gc:${NAV[curGroup].col}">${lab}${id==="alerts"?' <span id="alertBadge" class="badge2" style="display:none">0</span>':''}</button>`).join("");
   document.getElementById("navGroups").querySelectorAll(".navgroup").forEach(b=>b.onclick=()=>{curGroup=+b.dataset.gi;showView(NAV[curGroup].tabs[0][0]);});
-  document.getElementById("navTabs").querySelectorAll(".tab").forEach(b=>b.onclick=()=>showView(b.dataset.view));
+  renderSidebar(active);
   if(typeof checkAlerts==="function")checkAlerts();
 }
 function showView(v){
