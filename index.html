@@ -180,6 +180,13 @@
   .notifybtn.on{border-color:var(--green);color:var(--green)}
   .rangebar{position:relative;height:6px;width:150px;max-width:38vw;border-radius:4px;background:linear-gradient(90deg,var(--green),var(--gold) 55%,var(--red));opacity:.55}
   .rb-dot{position:absolute;top:50%;width:11px;height:11px;border-radius:50%;background:var(--text);border:2px solid var(--panel);transform:translate(-50%,-50%);box-shadow:0 0 0 1px var(--line)}
+  .newsbox{margin:0 0 16px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:rgba(240,180,69,.04)}
+  .newsrow{display:flex;align-items:center;gap:10px;padding:6px 2px;border-top:1px solid var(--line);text-decoration:none;color:var(--text)}
+  .newsrow:first-of-type{border-top:none}
+  .newsrow:hover .news-ttl{color:var(--gold)}
+  .news-cat{flex:none;font-size:10.5px;color:var(--soft);min-width:96px}
+  .news-ttl{flex:1;font-size:13px}
+  .news-date{flex:none;font-size:11px}
   .c-fav{white-space:nowrap}
   .mono{font-variant-numeric:tabular-nums}
   .buy .tri{color:var(--green)} .sell .tri{color:var(--red)}
@@ -2455,8 +2462,26 @@ async function checkMoveNotify(){
 
 /* ---------- Stock Up (accumulate near the low, sell when it climbs back) ----------
    Scans liquid items' 6-month history for ones trading near their multi-month low
-   that have a track record of being much higher — worth gathering a lot of now. */
+   that have a track record of being much higher — worth gathering a lot of now.
+   Also cross-checks the latest official RuneScape updates: items an update names
+   get flagged, since content updates are what make things skyrocket. */
 let STOCK_CACHE={t:0,rows:null};
+let NEWS=[], lastNews=0;
+async function loadNews(){
+  if(Date.now()-lastNews<1800000 && NEWS.length)return; lastNews=Date.now();
+  try{const r=await fetch(WORKER_BASE+"/news");const d=await r.json();NEWS=d.items||[];}catch(e){ if(!NEWS.length)lastNews=0; }
+}
+// does any recent update name this item? returns the headline, or null.
+function newsHitFor(name){
+  const n=(name||"").toLowerCase(); if(n.length<5)return null;
+  for(const u of NEWS){ if((u.title+" "+u.desc).toLowerCase().includes(n))return u.title; }
+  return null;
+}
+function newsPanelHtml(){
+  if(!NEWS.length)return "";
+  const rows=NEWS.slice(0,6).map(u=>`<a class="newsrow" href="${u.link}" target="_blank" rel="noopener"><span class="news-cat">${u.cat||"News"}</span><span class="news-ttl">${u.title}</span><span class="news-date mut">${(u.date||"").slice(5,11)}</span></a>`).join("");
+  return `<div class="newsbox"><div class="dd-head">Latest RuneScape updates <span class="mut" style="font-weight:400">· what could move the market</span></div>${rows}</div>`;
+}
 async function scanStock(cands){
   const pool=5; let i=0; const out=[];
   async function worker(){
@@ -2473,8 +2498,13 @@ async function scanStock(cands){
         const position=(cur-lo)/(hi-lo);           // 0 = at its low, 1 = at its high
         const upside=(hi*0.98-cur)/cur*100;         // % gain if it climbs back to its high, after tax
         const swing=hi/lo;                          // how cyclical/volatile it's been
-        if(position<=0.4 && upside>=25 && swing>=1.4)
-          out.push({it,lo,hi,cur,position,upside,score:upside*(1-position)});
+        const newsHit=newsHitFor(it.name);          // named in a recent update?
+        // an item named in an update is worth flagging even if it isn't deeply near its low
+        if((position<=0.4 && upside>=25 && swing>=1.4) || (newsHit && upside>=10)){
+          let score=upside*(1-position);
+          if(newsHit)score*=2.2;                     // bump update-driven picks up the list
+          out.push({it,lo,hi,cur,position,upside,newsHit,score});
+        }
       }catch(e){}
     }
   }
@@ -2492,7 +2522,7 @@ function stockTable(rows){
       const potential=Math.round((d.hi*0.98-d.cur))*(it.limit||0);
       return `<tr class="alchrow" data-id="${it.id}">
         <td class="l mut mono">${i+1}</td>
-        <td class="l"><div class="rc-name"><img class="rc-ico" src="${IMG(it.icon)}" onerror="this.style.visibility='hidden'" alt=""><div><a class="dc-name" style="color:${nameColor(it.name)}">${it.name}</a><div class="dc-sub" style="color:var(--gold)">near its low</div></div></div></td>
+        <td class="l"><div class="rc-name"><img class="rc-ico" src="${IMG(it.icon)}" onerror="this.style.visibility='hidden'" alt=""><div><a class="dc-name" style="color:${nameColor(it.name)}">${it.name}</a><div class="dc-sub" style="color:${d.newsHit?'var(--green)':'var(--gold)'}">${d.newsHit?'in a recent update':'near its low'}</div></div></div></td>
         <td class="l mono">${gp(d.cur)}<span class="gp">gp</span></td>
         <td class="l"><div class="rangebar"><span class="rb-dot" style="left:${pos.toFixed(0)}%"></span></div><div class="liqsub">${gp(Math.round(d.lo))} low · ${gp(Math.round(d.hi))} high</div></td>
         <td class="mono pos"><b>▲${d.upside.toFixed(0)}%</b><div class="profsub">to its high</div></td>
@@ -2501,19 +2531,24 @@ function stockTable(rows){
       </tr>`;
     }).join("")+`</tbody></table>`;
 }
+function stockBody(rows){
+  const table=rows.length?stockTable(rows):`<div class="empty">Nothing is sitting near a deep low with strong upside right now. Check back later.</div>`;
+  return newsPanelHtml()+table;
+}
 async function renderStock(force){
   const note=document.getElementById("stockNote"), wrap=document.getElementById("stockTableWrap");
-  note.innerHTML=`<b>Stock Up</b> · items trading <b>near their 6-month low</b> that have been much higher before · worth gathering a lot of now and holding until the price climbs back · upside is after the 2% tax.`;
+  note.innerHTML=`<b>Stock Up</b> · items <b>near their 6-month low</b> that have been much higher before, plus items named in the <b>latest RuneScape updates</b> (content updates are what make things skyrocket) · worth gathering now and holding · upside is after the 2% tax.`;
+  await loadNews();
   if(!force && STOCK_CACHE.rows && Date.now()-STOCK_CACHE.t<600000){
-    wrap.innerHTML=STOCK_CACHE.rows.length?stockTable(STOCK_CACHE.rows):`<div class="empty">Nothing is sitting near a deep low with strong upside right now. Check back later.</div>`;
+    wrap.innerHTML=stockBody(STOCK_CACHE.rows);
     wrap.querySelectorAll(".alchrow").forEach(tr=>tr.onclick=()=>openDetail(+tr.dataset.id));
     return;
   }
   const cands=items.filter(it=>it.volume>=4000&&it.low>=100).sort((a,b)=>b.volume-a.volume).slice(0,70);
-  wrap.innerHTML=`<div class="empty">Scanning 6-month price history for accumulation targets…</div>`;
+  wrap.innerHTML=newsPanelHtml()+`<div class="empty">Scanning 6-month price history for accumulation targets…</div>`;
   const rows=await scanStock(cands);
   STOCK_CACHE={t:Date.now(),rows};
-  wrap.innerHTML=rows.length?stockTable(rows):`<div class="empty">Nothing is sitting near a deep low with strong upside right now. Check back later.</div>`;
+  wrap.innerHTML=stockBody(rows);
   wrap.querySelectorAll(".alchrow").forEach(tr=>tr.onclick=()=>openDetail(+tr.dataset.id));
 }
 

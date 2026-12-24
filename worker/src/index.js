@@ -39,6 +39,24 @@ async function names(env) {
 }
 const prune = (n, now) => { const o = {}; for (const k in n) if (now - n[k] < 24 * 3600 * 1000) o[k] = n[k]; return o; };
 
+// recent official RuneScape news/updates (cached ~1h), used to flag items an update may move
+async function news(env) {
+  try { const m = JSON.parse(await env.DUMPS.get("news")); if (m && Date.now() - m.t < 3600 * 1000) return m.items; } catch (e) {}
+  try {
+    const r = await fetch("https://secure.runescape.com/m=news/latest_news.rss", { headers: { "User-Agent": UA["User-Agent"] } });
+    const xml = await r.text();
+    const clean = s => s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/<[^>]+>/g, "")
+      .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&amp;/g, "&").replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">").replace(/&#39;/g, "'").replace(/&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ").trim();
+    const g = (s, tag) => { const x = s.match(new RegExp("<" + tag + ">([\\s\\S]*?)</" + tag + ">")); return x ? clean(x[1]) : ""; };
+    const items = []; const re = /<item>([\s\S]*?)<\/item>/g; let m;
+    while ((m = re.exec(xml))) { const b = m[1]; items.push({ title: g(b, "title"), desc: g(b, "description"), cat: g(b, "category"), date: g(b, "pubDate"), link: g(b, "link") }); }
+    const out = items.slice(0, 15);
+    await env.DUMPS.put("news", JSON.stringify({ t: Date.now(), items: out }));
+    return out;
+  } catch (e) { return []; }
+}
+
 // Discord ping when a strong new dump/pump fires (needs the DISCORD_WEBHOOK secret)
 async function notify(env, dumps, pumps, state) {
   const hook = env.DISCORD_WEBHOOK; if (!hook) return;
@@ -187,7 +205,8 @@ export default {
     if (url.pathname === "/changes") { const s = await readState(env); return new Response(JSON.stringify({ updated: s.updated || 0, ageH: s.changeAgeH || 0, changes: s.changes || {} }), { headers: CORS }); }
     if (url.pathname === "/heating") { const s = await readState(env); return new Response(JSON.stringify({ updated: s.updated || 0, heating: s.heating || [] }), { headers: CORS }); }
     if (url.pathname === "/index") { const s = await readState(env); return new Response(JSON.stringify({ updated: s.updated || 0, index: s.index || [] }), { headers: CORS }); }
+    if (url.pathname === "/news") { const items = await news(env); return new Response(JSON.stringify({ items }), { headers: CORS }); }
     if (url.pathname === "/scan") { const d = await poll(env); return new Response(JSON.stringify({ ran: true, ...d }), { headers: CORS }); }
-    return new Response("rs3 market watcher — GET /dumps /pumps /changes /heating /index", { headers: { ...CORS, "Content-Type": "text/plain" } });
+    return new Response("rs3 market watcher — GET /dumps /pumps /changes /heating /index /news", { headers: { ...CORS, "Content-Type": "text/plain" } });
   }
 };
