@@ -178,6 +178,8 @@
   .notifybtn{margin-left:6px;padding:3px 10px;border:1px solid var(--line);background:transparent;color:var(--soft);border-radius:6px;cursor:pointer;font:inherit;font-size:12px;vertical-align:middle;transition:all .12s}
   .notifybtn:hover{border-color:var(--gold);color:var(--text)}
   .notifybtn.on{border-color:var(--green);color:var(--green)}
+  .rangebar{position:relative;height:6px;width:150px;max-width:38vw;border-radius:4px;background:linear-gradient(90deg,var(--green),var(--gold) 55%,var(--red));opacity:.55}
+  .rb-dot{position:absolute;top:50%;width:11px;height:11px;border-radius:50%;background:var(--text);border:2px solid var(--panel);transform:translate(-50%,-50%);box-shadow:0 0 0 1px var(--line)}
   .c-fav{white-space:nowrap}
   .mono{font-variant-numeric:tabular-nums}
   .buy .tri{color:var(--green)} .sell .tri{color:var(--red)}
@@ -848,6 +850,11 @@
   <div class="wrap" id="pumpTableWrap"></div>
 </div>
 
+<div id="viewStock" hidden>
+  <div class="count" id="stockNote"></div>
+  <div class="wrap" id="stockTableWrap"></div>
+</div>
+
 <div id="viewSlayer" hidden>
   <div class="trainctl">
     <input class="fsearch" type="search" id="slayerQ" placeholder="Search monster…">
@@ -1434,12 +1441,12 @@ const GIC={
 };
 const NAV=[
   {g:"GE Tracker",col:"#36d576",ic:GIC.tracker,tabs:[["finder","Flip Finder"],["portfolio","Portfolio"],["trades","My Trades"],["alerts","Alerts"]]},
-  {g:"Money Making",col:"#e0a63a",ic:GIC.coins,tabs:[["alch","High Alch"],["decant","Decanting"],["recipes","Recipes"],["dump","Dump Alerts"],["pump","Pump Alerts"]]},
+  {g:"Money Making",col:"#e0a63a",ic:GIC.coins,tabs:[["alch","High Alch"],["decant","Decanting"],["recipes","Recipes"],["dump","Dump Alerts"],["pump","Pump Alerts"],["stock","Stock Up"]]},
   {g:"Market",col:"#6fa8d6",ic:GIC.pulse,tabs:[["market","Overview"]]},
   {g:"Top Items",col:"#b388e0",ic:GIC.trophy,tabs:[["top:Risers","Risers"],["top:Fallers","Fallers"],["top:Most Traded","Most Traded"],["top:Most Expensive","Most Expensive"]]}
 ];
-const VIEWS={finder:"viewFinder",portfolio:"viewPortfolio",trades:"viewTrades",alerts:"viewAlerts",train:"viewTraining",market:"viewMarket",alch:"viewAlch",decant:"viewDecant",recipes:"viewRecipes",dump:"viewDump",pump:"viewPump",slayer:"viewSlayer",item:"viewItem"};
-const VIEW_RENDER={portfolio:renderPortfolio,trades:renderTrades,alerts:renderAlerts,train:renderTraining,market:renderMarket,alch:renderAlch,decant:renderDecant,recipes:renderRecipes,dump:renderDump,pump:renderPump,slayer:renderSlayer};
+const VIEWS={finder:"viewFinder",portfolio:"viewPortfolio",trades:"viewTrades",alerts:"viewAlerts",train:"viewTraining",market:"viewMarket",alch:"viewAlch",decant:"viewDecant",recipes:"viewRecipes",dump:"viewDump",pump:"viewPump",stock:"viewStock",slayer:"viewSlayer",item:"viewItem"};
+const VIEW_RENDER={portfolio:renderPortfolio,trades:renderTrades,alerts:renderAlerts,train:renderTraining,market:renderMarket,alch:renderAlch,decant:renderDecant,recipes:renderRecipes,dump:renderDump,pump:renderPump,stock:renderStock,slayer:renderSlayer};
 let curGroup=0;
 function groupOf(v){for(let i=0;i<NAV.length;i++)if(NAV[i].tabs.some(t=>t[0]===v))return i;return curGroup;}
 const TAB_IC={
@@ -1451,6 +1458,7 @@ const TAB_IC={
   recipes:'<svg class="nic" viewBox="0 0 16 16"><path d="M3 3h5a2 2 0 012 2v9a2 2 0 00-2-2H3zM13 3H8a2 2 0 00-2 2v9a2 2 0 012-2h5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
   dump:'<svg class="nic" viewBox="0 0 16 16"><path d="M1 5l4 4 3-3 6 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 9v3h-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   pump:'<svg class="nic" viewBox="0 0 16 16"><path d="M1 11l4-4 3 3 6-6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 7V4h-3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  stock:'<svg class="nic" viewBox="0 0 16 16"><path d="M2 13h12M4 13V8M7 13V5M10 13V9M13 13V6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M3 4l3 2 3-4 4 2" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.6"/></svg>',
   portfolio:'<svg class="nic" viewBox="0 0 16 16"><rect x="2" y="5" width="12" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6 5V3.5A1.5 1.5 0 017.5 2h1A1.5 1.5 0 0110 3.5V5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>',
   train:'<svg class="nic" viewBox="0 0 16 16"><path d="M1 8h3l2-5 3 10 2-5h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   market:'<svg class="nic" viewBox="0 0 16 16"><path d="M2 14V7M6 14V3M10 14V9M14 14V5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
@@ -2443,6 +2451,70 @@ async function checkMoveNotify(){
     const arr=[...NOTIFIED]; while(arr.length>200)arr.shift(); NOTIFIED=new Set(arr);
     localStorage.setItem("rs3flip_notified",JSON.stringify([...NOTIFIED]));
   }catch(e){}
+}
+
+/* ---------- Stock Up (accumulate near the low, sell when it climbs back) ----------
+   Scans liquid items' 6-month history for ones trading near their multi-month low
+   that have a track record of being much higher — worth gathering a lot of now. */
+let STOCK_CACHE={t:0,rows:null};
+async function scanStock(cands){
+  const pool=5; let i=0; const out=[];
+  async function worker(){
+    while(i<cands.length){
+      const it=cands[i++];
+      try{
+        const r=await getJSON(tsURL(it.id,"6m"));
+        const arr=Array.isArray(r)?r:(r.data||[]);
+        const highs=arr.map(d=>d.avgHighPrice).filter(v=>v!=null);
+        const lows=arr.map(d=>d.avgLowPrice).filter(v=>v!=null);
+        if(highs.length<10||lows.length<10)continue;
+        const hi=Math.max(...highs), lo=Math.min(...lows), cur=it.low;
+        if(!(hi>lo)||!cur)continue;
+        const position=(cur-lo)/(hi-lo);           // 0 = at its low, 1 = at its high
+        const upside=(hi*0.98-cur)/cur*100;         // % gain if it climbs back to its high, after tax
+        const swing=hi/lo;                          // how cyclical/volatile it's been
+        if(position<=0.4 && upside>=25 && swing>=1.4)
+          out.push({it,lo,hi,cur,position,upside,score:upside*(1-position)});
+      }catch(e){}
+    }
+  }
+  await Promise.all(Array.from({length:pool},worker));
+  out.sort((a,b)=>b.score-a.score);
+  return out;
+}
+function stockTable(rows){
+  return `<table class="traintbl rtbl"><thead><tr>
+      <th class="l">#</th><th class="l">Item</th><th class="l">Price now</th><th class="l">6-month range</th><th>Upside</th><th>Buy limit</th><th class="l">Liquidity</th>
+    </tr></thead><tbody>`+
+    rows.map((d,i)=>{
+      const it=d.it, pos=Math.max(0,Math.min(1,d.position))*100;
+      const liq=liqLabel(it.volume);
+      const potential=Math.round((d.hi*0.98-d.cur))*(it.limit||0);
+      return `<tr class="alchrow" data-id="${it.id}">
+        <td class="l mut mono">${i+1}</td>
+        <td class="l"><div class="rc-name"><img class="rc-ico" src="${IMG(it.icon)}" onerror="this.style.visibility='hidden'" alt=""><div><a class="dc-name" style="color:${nameColor(it.name)}">${it.name}</a><div class="dc-sub" style="color:var(--gold)">near its low</div></div></div></td>
+        <td class="l mono">${gp(d.cur)}<span class="gp">gp</span></td>
+        <td class="l"><div class="rangebar"><span class="rb-dot" style="left:${pos.toFixed(0)}%"></span></div><div class="liqsub">${gp(Math.round(d.lo))} low · ${gp(Math.round(d.hi))} high</div></td>
+        <td class="mono pos"><b>▲${d.upside.toFixed(0)}%</b><div class="profsub">to its high</div></td>
+        <td class="mono mut">${gp(it.limit||0)}<div class="profsub">${potential>0?'+'+abbr(potential)+' max':''}</div></td>
+        <td class="l">${liqBars()}<span class="${liq.c}" style="font-weight:600">${liq.t}</span><div class="liqsub">${abbr(it.volume)}/day</div></td>
+      </tr>`;
+    }).join("")+`</tbody></table>`;
+}
+async function renderStock(force){
+  const note=document.getElementById("stockNote"), wrap=document.getElementById("stockTableWrap");
+  note.innerHTML=`<b>Stock Up</b> · items trading <b>near their 6-month low</b> that have been much higher before · worth gathering a lot of now and holding until the price climbs back · upside is after the 2% tax.`;
+  if(!force && STOCK_CACHE.rows && Date.now()-STOCK_CACHE.t<600000){
+    wrap.innerHTML=STOCK_CACHE.rows.length?stockTable(STOCK_CACHE.rows):`<div class="empty">Nothing is sitting near a deep low with strong upside right now. Check back later.</div>`;
+    wrap.querySelectorAll(".alchrow").forEach(tr=>tr.onclick=()=>openDetail(+tr.dataset.id));
+    return;
+  }
+  const cands=items.filter(it=>it.volume>=4000&&it.low>=100).sort((a,b)=>b.volume-a.volume).slice(0,70);
+  wrap.innerHTML=`<div class="empty">Scanning 6-month price history for accumulation targets…</div>`;
+  const rows=await scanStock(cands);
+  STOCK_CACHE={t:Date.now(),rows};
+  wrap.innerHTML=rows.length?stockTable(rows):`<div class="empty">Nothing is sitting near a deep low with strong upside right now. Check back later.</div>`;
+  wrap.querySelectorAll(".alchrow").forEach(tr=>tr.onclick=()=>openDetail(+tr.dataset.id));
 }
 
 /* ---------- Slayer monsters (ALL, data fetched live from the RuneScape Wiki, drops priced live) ---------- */
