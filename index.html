@@ -741,7 +741,7 @@
   <div class="wrap">
     <table id="tradeTable">
       <thead><tr>
-        <th class="l">Item</th><th>Qty</th><th>Remaining</th><th>Buy each</th><th>Invested</th><th class="l">Status</th><th>Sold</th><th>Profit</th><th class="l">Actions</th>
+        <th class="l">Item</th><th>Qty</th><th title="Units not yet sold">Remaining</th><th>Buy each</th><th title="Buy price × quantity (what you put in)">Invested</th><th class="l">Status</th><th title="Units sold / total">Sold</th><th title="Realized profit after the 2% tax, on the units actually sold. Fills in as you record sales / mark sold.">Profit</th><th class="l">Actions</th>
       </tr></thead>
       <tbody id="tradeRows"></tbody>
     </table>
@@ -1527,13 +1527,14 @@ document.getElementById("bookDel").addEventListener("click",()=>{
 const sellTax=p=>p>=50?Math.floor(p*0.02):0;
 function tradeCalc(t){
   const invested=t.buy*t.qty;
-  let soldQty=0,revenue=0,taxTot=0;
-  (t.sells||[]).forEach(s=>{soldQty+=s.qty;taxTot+=sellTax(s.price)*s.qty;revenue+=(s.price-sellTax(s.price))*s.qty;});
+  let soldQty=0,revenue=0,taxTot=0,gross=0;
+  (t.sells||[]).forEach(s=>{soldQty+=s.qty;taxTot+=sellTax(s.price)*s.qty;revenue+=(s.price-sellTax(s.price))*s.qty;gross+=s.price*s.qty;});
   const remaining=t.qty-soldQty;
   const costOfSold=t.buy*soldQty;
   const realized=revenue-costOfSold;
   const roi=costOfSold>0?realized/costOfSold*100:0;
-  return {invested,soldQty,remaining,revenue,taxTot,realized,roi};
+  const avgSell=soldQty>0?gross/soldQty:0;
+  return {invested,soldQty,remaining,revenue,taxTot,realized,roi,avgSell};
 }
 const STATUS_LABEL={buying:"Buying",bought:"Bought",selling:"Selling · waiting",partial:"Partially sold",sold:"Sold · closed"};
 const tradeSellOpen=new Set();
@@ -1567,7 +1568,7 @@ function renderTrades(){
     const live=items.find(x=>x.name.toLowerCase()===t.item.toLowerCase());
     const statusCls=t.status==="sold"?"st-sold":t.status==="partial"?"st-partial":t.status==="selling"?"st-selling":t.status==="bought"?"st-bought":"st-buying";
     const soldStr=c.soldQty>0?`${gp(c.soldQty)}/${gp(t.qty)}`:'—';
-    const profitStr=c.soldQty>0?`<b class="${c.realized>=0?'pos':'neg'}">${c.realized>=0?'+':''}${abbr(c.realized)}</b> <span class="mut">(${c.roi>=0?'+':''}${c.roi.toFixed(1)}%)</span>`:'<span class="mut">—</span>';
+    const profitStr=c.soldQty>0?`<b class="${c.realized>=0?'pos':'neg'}">${c.realized>=0?'+':''}${abbr(c.realized)}</b> <span class="mut">(${c.roi>=0?'+':''}${c.roi.toFixed(1)}%)</span><div class="profsub">bought ${gp(t.buy)} · sold ${gp(Math.round(c.avgSell))}</div>`:'<span class="mut">—</span>';
     let actions="";
     if(t.status==="buying")actions=`<button class="btn2 tbtn" data-act="bought" data-id="${t.id}">✓ Mark bought</button>`;
     else if(t.status==="bought")actions=`<button class="btn2 tbtn" data-act="sell" data-id="${t.id}">Sell</button>`;
@@ -1669,7 +1670,18 @@ document.getElementById("tradeRows").addEventListener("click",async e=>{
     t.sells.push({qty:q,price}); t.status="partial";
     if(tradeCalc(t).remaining>0&&+v.next>0)t.sellPrice=+v.next;
   }
-  else if(act==="sold"){t.status="sold";}
+  else if(act==="sold"){
+    const c=tradeCalc(t);
+    if(c.remaining>0){ // capture the final sale so the full quantity is recorded and profit is correct
+      const price=t.sellPrice||(live?live.high:0);
+      const v=await openModal("Mark sold — "+t.item,[
+        {key:"price",label:`Sell price each for the remaining ${gp(c.remaining)}`,value:price||"",type:"number",min:1}
+      ],`Records the final sale and closes the trade. Profit is after the 2% tax.`);
+      if(!v||!(+v.price>0))return;
+      t.sells.push({qty:c.remaining,price:+v.price});
+    }
+    t.status="sold";
+  }
   else if(act==="delsell"){const si=+b.dataset.si;t.sells.splice(si,1);if(t.status==="sold")t.status="partial";if(!t.sells.length&&t.status==="partial")t.status="selling";}
   else if(act==="edit"){
     const c=tradeCalc(t);
