@@ -92,9 +92,12 @@ async function poll(env) {
   const [latest, volumes] = await Promise.all([jget(WIKI + "/latest"), jget(WIKI + "/volumes")]);
   const L = latest.data || {}, V = volumes.data || {};
 
-  let state = {}, snaps = [];
+  let state = {};
   try { state = JSON.parse(await env.DUMPS.get("state")) || {}; } catch (e) {}
-  try { snaps = JSON.parse(await env.DUMPS.get("snaps")) || []; } catch (e) {}
+  const now = Date.now();
+  const doSnap = !state.lastSnapT || now - state.lastSnapT > SNAP_EVERY;  // hourly whole-catalog snapshot
+  let snaps = null;                                                        // only touched on snapshot polls
+  if (doSnap) { try { snaps = JSON.parse(await env.DUMPS.get("snaps")) || []; } catch (e) { snaps = []; } }
   const hist = state.hist || {};
   const vprev = state.vprev || {};   // last daily-volume reading per item
   const vhist = state.vhist || {};   // rolling per-poll trade counts (volume deltas)
@@ -148,21 +151,22 @@ async function poll(env) {
   const [dumps, pumps] = await Promise.all([confirm(fallers, "lowPriceVolume"), confirm(risers, "highPriceVolume")]);
   await notify(env, dumps, pumps, state);   // ping Discord on strong new movers (if a webhook is set)
 
-  // whole-catalog real 24h change via hourly snapshots
-  const now = Date.now();
+  // whole-catalog 24h change + market index: recomputed only on the hourly snapshot poll
+  // (keeps KV reads/writes low — this is the heavy data). Between snapshots we reuse
+  // what's already stored in state.
   let snapsDirty = false;
-  if (!snaps.length || now - snaps[snaps.length - 1].t > SNAP_EVERY) {
+  if (doSnap) {
     const p = {}; for (const id in L) { if (L[id].low != null) p[id] = L[id].low; }
     snaps.push({ t: now, p }); while (snaps.length > SNAP_KEEP) snaps.shift();
-    snapsDirty = true;
-  }
-  const target = now - 24 * 3600 * 1000;
-  let ref = null, best = Infinity;
-  for (const s of snaps) { const diff = Math.abs(s.t - target); if (diff < best) { best = diff; ref = s; } }
-  const changes = {};
-  if (ref) {
-    for (const id in L) { const c = L[id].low, o = ref.p[id]; if (c != null && o) changes[id] = +(((c - o) / o) * 100).toFixed(2); }
-    state.changeAgeH = +((now - ref.t) / 3600000).toFixed(1);
+    snapsDirty = true; state.lastSnapT = now;
+    const target = now - 24 * 3600 * 1000;
+    let ref = null, best = Infinity;
+    for (const s of snaps) { const diff = Math.abs(s.t - target); if (diff < best) { best = diff; ref = s; } }
+    const changes = {};
+    if (ref) { for (const id in L) { const c = L[id].low, o = ref.p[id]; if (c != null && o) changes[id] = +(((c - o) / o) * 100).toFixed(2); } state.changeAgeH = +((now - ref.t) / 3600000).toFixed(1); }
+    state.changes = changes;
+    const base = snaps[0].p;
+    state.index = snaps.map(s => { let sum = 0, n = 0; for (const id in base) { const b = base[id], c = s.p[id]; if (b && c) { sum += c / b; n++; } } return { t: s.t, v: n ? +((sum / n) * 100).toFixed(2) : 100 }; });
   }
 
   // #4: unusual-volume radar — items trading far faster than their own normal rate
@@ -174,23 +178,12 @@ async function poll(env) {
   }
   heating.sort((a, b) => b.score - a.score);
 
-  // #5: real market index history (basket = items in the oldest snapshot, base 100)
-  let index = [];
-  if (snaps.length) {
-    const base = snaps[0].p;
-    index = snaps.map(s => {
-      let sum = 0, n = 0;
-      for (const id in base) { const b = base[id], c = s.p[id]; if (b && c) { sum += c / b; n++; } }
-      return { t: s.t, v: n ? +((sum / n) * 100).toFixed(2) : 100 };
-    });
-  }
-
   state.hist = hist; state.vprev = vprev; state.vhist = vhist;
-  state.dumps = dumps; state.pumps = pumps; state.changes = changes;
-  state.heating = heating.slice(0, 30); state.index = index; state.updated = now;
-  await env.DUMPS.put("state", JSON.stringify(state));
-  if (snapsDirty) await env.DUMPS.put("snaps", JSON.stringify(snaps));
-  return { dumps: dumps.length, pumps: pumps.length, changes: Object.keys(changes).length, heating: heating.length, index: index.length };
+  state.dumps = dumps; state.pumps = pumps;
+  state.heating = heating.slice(0, 30); state.updated = now;
+  await env.DUMPS.put("state", JSON.stringify(state));            // one write per poll
+  if (snapsDirty) await env.DUMPS.put("snaps", JSON.stringify(snaps)); // only hourly
+  return { dumps: dumps.length, pumps: pumps.length, changes: Object.keys(state.changes || {}).length, heating: heating.length, index: (state.index || []).length };
 }
 
 const CORS = { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json", "Cache-Control": "public, max-age=30" };

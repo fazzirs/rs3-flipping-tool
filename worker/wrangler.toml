@@ -2,10 +2,10 @@ name = "rs3-dump-watcher"
 main = "src/index.js"
 compatibility_date = "2024-11-01"
 
-# poll every 2 minutes (matches the wiki's own refresh rate; stays within the
-# free KV write limit at one write per poll)
+# poll every 3 minutes: close to the wiki's own refresh rate while keeping KV
+# writes (~480/day) well under the free tier's 1000/day cap
 [triggers]
-crons = ["*/2 * * * *"]
+crons = ["*/3 * * * *"]
 
 # rolling price history + computed dump list live in this KV namespace.
 # the id is filled in automatically when the namespace is created.
