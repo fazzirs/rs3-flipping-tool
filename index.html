@@ -290,6 +290,9 @@
   .modalt{font-family:var(--display);font-size:18px;color:var(--gold);font-weight:600;margin-bottom:4px}
   .modaln{font-size:12.5px;color:var(--muted);margin-bottom:12px}
   .modalf{display:flex;flex-direction:column;gap:12px}
+  .modalprev{margin-top:12px;padding:10px 12px;background:rgba(240,180,69,.06);border:1px solid var(--line);border-radius:8px}
+  .mprev-main{font-size:13.5px}
+  .mprev-sub{font-size:12px;color:var(--muted);margin-top:3px}
   .mlabel{display:flex;flex-direction:column;gap:5px;font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:600}
   .minput{background:var(--bg2);border:1px solid var(--line);color:var(--text);border-radius:var(--rsm);padding:9px 11px;font-size:14px;outline:none;font-family:var(--ui);font-variant-numeric:tabular-nums}
   .minput:focus{border-color:var(--gold)}
@@ -1536,6 +1539,17 @@ function tradeCalc(t){
   const avgSell=soldQty>0?gross/soldQty:0;
   return {invested,soldQty,remaining,revenue,taxTot,realized,roi,avgSell};
 }
+// live profit/loss preview for the sell modals: given your buy price and a quantity,
+// returns a fn(vals) the modal calls as you type the sell price.
+function sellPreview(buy,qty){
+  return v=>{
+    const p=+v.price||0;
+    if(p<=0)return `<span class="mut">Enter a price to see your profit or loss.</span>`;
+    const taxEach=sellTax(p), perItem=(p-taxEach)-buy, total=perItem*qty, roi=buy>0?perItem/buy*100:0, win=total>=0;
+    return `<div class="mprev-main">If sold at <b>${gp(p)}</b> gp each → <b class="${win?'pos':'neg'}">${win?'+':''}${gp(total)} gp ${win?'profit':'loss'}</b></div>
+      <div class="mprev-sub">${perItem>=0?'+':''}${gp(perItem)} per item · ${roi>=0?'+':''}${roi.toFixed(1)}% · after ${gp(taxEach)} tax/ea on ${gp(qty)} units</div>`;
+  };
+}
 const STATUS_LABEL={buying:"Buying",bought:"Bought",selling:"Selling · waiting",partial:"Partially sold",sold:"Sold · closed"};
 const tradeSellOpen=new Set();
 
@@ -1618,20 +1632,24 @@ function renderTrades(){
     sc("Total trades",TRADES.length);
 }
 
-/* themed modal with multiple fields shown at once; resolves to {key:value} or null */
-function openModal(title,fields,note){
+/* themed modal with multiple fields shown at once; resolves to {key:value} or null.
+   `preview` (optional) is a fn(vals)->html shown live and updated as the user types. */
+function openModal(title,fields,note,preview){
   return new Promise(resolve=>{
     const ov=document.createElement("div"); ov.className="modalov";
     ov.innerHTML=`<div class="modalbox" role="dialog">
       <div class="modalt">${title}</div>
       ${note?`<div class="modaln">${note}</div>`:''}
       <div class="modalf">${fields.map(f=>`<label class="mlabel">${f.label}<input class="minput" data-k="${f.key}" type="${f.type||'text'}" ${f.min!=null?`min="${f.min}"`:''} value="${f.value!=null?String(f.value).replace(/"/g,'&quot;'):''}" placeholder="${f.placeholder||''}"></label>`).join("")}</div>
+      ${preview?`<div class="modalprev"></div>`:''}
       <div class="modalbtns"><button class="btn2" data-m="cancel">Cancel</button><button class="btn" data-m="ok">Save</button></div>
     </div>`;
     document.body.appendChild(ov);
     const inputs=ov.querySelectorAll(".minput");
     if(inputs[0]){inputs[0].focus();inputs[0].select&&inputs[0].select();}
     const vals=()=>{const o={};inputs.forEach(inp=>o[inp.dataset.k]=inp.value);return o;};
+    const prevEl=ov.querySelector(".modalprev");
+    if(prevEl&&preview){const upd=()=>{try{prevEl.innerHTML=preview(vals());}catch(e){}};inputs.forEach(inp=>inp.addEventListener("input",upd));upd();}
     function close(v){ov.remove();document.removeEventListener("keydown",key);resolve(v);}
     function key(e){if(e.key==="Escape")close(null);else if(e.key==="Enter")close(vals());}
     document.addEventListener("keydown",key);
@@ -1652,20 +1670,21 @@ document.getElementById("tradeRows").addEventListener("click",async e=>{
   else if(act==="bought"){t.status="bought";}
   else if(act==="sell"){
     const c=tradeCalc(t);
-    const v=await openModal("Sell "+t.item,[{key:"price",label:"List price each (gp)",value:live?live.high:(t.sellPrice||""),type:"number",min:1}],`Listing ${gp(c.remaining)} for sale.`);
+    const v=await openModal("Sell "+t.item,[{key:"price",label:"List price each (gp)",value:live?live.high:(t.sellPrice||""),type:"number",min:1}],`Listing ${gp(c.remaining)} for sale.`,sellPreview(t.buy,c.remaining));
     if(!v||!(+v.price>0))return; t.sellPrice=+v.price; t.status="selling";
   }
   else if(act==="reprice"){
     const c=tradeCalc(t);
-    const v=await openModal("Reprice "+t.item,[{key:"price",label:"New sell price each (gp)",value:t.sellPrice||(live?live.high:""),type:"number",min:1}],`Remaining ${gp(c.remaining)}.`);
+    const v=await openModal("Reprice "+t.item,[{key:"price",label:"New sell price each (gp)",value:t.sellPrice||(live?live.high:""),type:"number",min:1}],`Remaining ${gp(c.remaining)}.`,sellPreview(t.buy,c.remaining));
     if(!v||!(+v.price>0))return; t.sellPrice=+v.price;
   }
   else if(act==="fill"){
     const c=tradeCalc(t), price=t.sellPrice||(live?live.high:0);
+    const fillPrev=v=>{const q=Math.min(+v.qty||0,c.remaining);if(q<=0||price<=0)return `<span class="mut">Enter a quantity to see profit.</span>`;const taxEach=sellTax(price),perItem=(price-taxEach)-t.buy,total=perItem*q,win=total>=0;return `<div class="mprev-main">Selling <b>${gp(q)}</b> at <b>${gp(price)}</b> gp → <b class="${win?'pos':'neg'}">${win?'+':''}${gp(total)} gp ${win?'profit':'loss'}</b></div><div class="mprev-sub">${perItem>=0?'+':''}${gp(perItem)} per item after tax</div>`;};
     const v=await openModal("Record a fill — "+t.item,[
       {key:"qty",label:`Quantity sold (of ${gp(c.remaining)}) at ${gp(price)} gp each`,value:c.remaining,type:"number",min:1},
       {key:"next",label:"New price for whatever's left (optional)",value:t.sellPrice,type:"number",min:1}
-    ]);
+    ],null,fillPrev);
     if(!v)return; const q=Math.min(+v.qty||0,c.remaining); if(q<=0||price<=0)return;
     t.sells.push({qty:q,price}); t.status="partial";
     if(tradeCalc(t).remaining>0&&+v.next>0)t.sellPrice=+v.next;
@@ -1676,7 +1695,7 @@ document.getElementById("tradeRows").addEventListener("click",async e=>{
       const price=t.sellPrice||(live?live.high:0);
       const v=await openModal("Mark sold — "+t.item,[
         {key:"price",label:`Sell price each for the remaining ${gp(c.remaining)}`,value:price||"",type:"number",min:1}
-      ],`Records the final sale and closes the trade. Profit is after the 2% tax.`);
+      ],`Records the final sale and closes the trade. Profit is after the 2% tax.`,sellPreview(t.buy,c.remaining));
       if(!v||!(+v.price>0))return;
       t.sells.push({qty:c.remaining,price:+v.price});
     }
