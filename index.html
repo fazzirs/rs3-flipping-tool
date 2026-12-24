@@ -264,6 +264,8 @@
   .scard .k{font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);font-weight:600}
   .scard .v{font-size:22px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums}
   .scard .v.g{color:var(--green)} .scard .v.r{color:var(--red)}
+  .modeswitch{display:inline-flex;align-items:center;gap:6px;margin-left:auto}
+  .modeswitch .tbtn.modeon{border-color:var(--gold);color:var(--gold);background:rgba(240,180,69,.1)}
   .tradeform{display:flex;gap:11px;flex-wrap:wrap;align-items:flex-end;padding:6px 22px 18px;border-bottom:1px solid var(--line)}
   .tradeform label{display:flex;flex-direction:column;gap:4px;font-size:9.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:600}
   input,select{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:var(--rsm);padding:8px 10px;font-size:13.5px;outline:none;font-family:var(--ui)}
@@ -730,22 +732,22 @@
     <button type="button" class="btn2 tbtn" id="bookRename">Rename</button>
     <button type="button" class="btn2 tbtn" id="bookReset">↺ Reset</button>
     <button type="button" class="btn2 tbtn" id="bookDel">🗑 Delete</button>
+    <span class="modeswitch"><span class="tbl">Mode</span><button type="button" class="btn2 tbtn" id="modeSimple" title="Quick log: buy price, sell price, profit">Simple</button><button type="button" class="btn2 tbtn" id="modeFull" title="Track live offers: buying, bought, selling, partial sells">Detailed</button></span>
   </div>
   <div class="summary" id="summary"></div>
   <form class="tradeform" id="tradeform" autocomplete="off">
     <label>Item<input id="tItem" list="itemNames" placeholder="e.g. Blue partyhat" required></label>
     <label>Quantity<input id="tQty" type="number" min="1" value="1" style="width:100px" required></label>
     <label>Buy price (each)<input id="tBuy" type="number" min="0" placeholder="paid each" style="width:140px" required></label>
+    <label id="tSellWrap">Sell price (each, optional)<input id="tSell" type="number" min="0" placeholder="if already sold" style="width:150px"></label>
     <button type="button" id="tLive" class="btn2" title="Fill buy price from current instasell"><span class="pulse"></span>Use live</button>
-    <button type="submit" class="btn">Add buy</button>
+    <button type="submit" class="btn">Add</button>
   </form>
   <datalist id="itemNames"></datalist>
-  <div class="count mut" style="padding-top:0">Add a buy order, mark it <b>Bought</b> when it fills, then <b>Sell</b> (partial sells allowed) and <b>Sold</b> when done. Tax (2%) is auto-deducted on sales.</div>
+  <div class="count mut" id="tradeHint" style="padding-top:0"></div>
   <div class="wrap">
     <table id="tradeTable">
-      <thead><tr>
-        <th class="l">Item</th><th>Qty</th><th title="Units not yet sold">Remaining</th><th>Buy each</th><th title="Buy price × quantity (what you put in)">Invested</th><th class="l">Status</th><th title="Units sold / total">Sold</th><th title="Realized profit after the 2% tax, on the units actually sold. Fills in as you record sales / mark sold.">Profit</th><th class="l">Actions</th>
-      </tr></thead>
+      <thead id="tradeHead"></thead>
       <tbody id="tradeRows"></tbody>
     </table>
   </div>
@@ -1560,11 +1562,21 @@ document.getElementById("tradeform").addEventListener("submit",e=>{
   const buy=+document.getElementById("tBuy").value||0;
   if(!item||qty<1)return;
   const matched=items.find(x=>x.name.toLowerCase()===item.toLowerCase());
-  TRADES.unshift({id:Date.now()+Math.random(),item:matched?matched.name:item,icon:matched?matched.icon:item+".png",qty,buy,status:"buying",sells:[],ts:Date.now()});
+  const simple=TRADE_MODE==="simple";
+  const sell=simple?(+document.getElementById("tSell").value||0):0;
+  const tr={id:Date.now()+Math.random(),item:matched?matched.name:item,icon:matched?matched.icon:item+".png",qty,buy,sells:[],ts:Date.now()};
+  if(simple){
+    if(sell>0){tr.sells=[{qty,price:sell}];tr.status="sold";} // already sold → logged complete
+    else tr.status="bought";                                  // holding → one "Sold" click later
+  }else tr.status="buying";                                    // detailed → track from the buy offer
+  TRADES.unshift(tr);
   saveTrades();
   document.getElementById("tBuy").value="";document.getElementById("tQty").value="1";document.getElementById("tItem").value="";
+  const ts=document.getElementById("tSell"); if(ts)ts.value="";
   renderTrades();
 });
+document.getElementById("modeSimple").addEventListener("click",()=>{TRADE_MODE="simple";localStorage.setItem("rs3flip_trademode","simple");renderTrades();});
+document.getElementById("modeFull").addEventListener("click",()=>{TRADE_MODE="full";localStorage.setItem("rs3flip_trademode","full");renderTrades();});
 document.getElementById("tLive").addEventListener("click",()=>{
   const name=document.getElementById("tItem").value.trim().toLowerCase(); if(!name)return;
   const it=items.find(x=>x.name.toLowerCase()===name)||items.find(x=>x.name.toLowerCase().includes(name));
@@ -1573,51 +1585,89 @@ document.getElementById("tLive").addEventListener("click",()=>{
 function findTrade(id){return TRADES.find(t=>String(t.id)===String(id));}
 
 let tradeExpanded=new Set();
+let TRADE_MODE=localStorage.getItem("rs3flip_trademode")||"simple";
+function histRowHtml(t,colspan){
+  const hist=t.sells.map((s,si)=>{
+    const taxEach=sellTax(s.price), prof=(s.price-taxEach)*s.qty - t.buy*s.qty;
+    return `<div class="histline">
+      <div class="hl-main"><span class="hl-n">${si+1}</span><span class="mut">Sold</span> <b class="hl-qty">${gp(s.qty)}</b> <span class="mut">@</span> <b class="hl-price">${gp(s.price)}</b><span class="hl-gp">gp</span> <span class="hl-tax">−${abbr(taxEach*s.qty)} tax</span></div>
+      <div class="hl-end"><span class="histp ${prof>=0?'pos':'neg'}">${prof>=0?'+':''}${abbr(prof)}</span><button class="histbtn" data-act="editsell" data-id="${t.id}" data-si="${si}" title="Edit this sale">✎</button><button class="histbtn" data-act="delsell" data-id="${t.id}" data-si="${si}" title="Remove this sale">✕</button></div>
+    </div>`;
+  }).join("");
+  return `<tr class="histrow"><td colspan="${colspan}"><div class="histbox"><div class="histh">Sales history</div>${hist}</div></td></tr>`;
+}
+// SIMPLE mode: just buy price → sell price → profit. Fewest columns and one action.
+function simpleRow(t,c,live,hasHist,exp){
+  const sold=t.status==="sold"||c.soldQty>=t.qty;
+  const profitStr=c.soldQty>0?`<b class="${c.realized>=0?'pos':'neg'}">${c.realized>=0?'+':''}${abbr(c.realized)}</b> <span class="mut">(${c.roi>=0?'+':''}${c.roi.toFixed(1)}%)</span>`:'<span class="mut">not sold yet</span>';
+  let actions = sold?'' : `<button class="btn2 tbtn" data-act="sold" data-id="${t.id}">✓ Sold</button>`;
+  actions+=`<button class="del" data-act="edit" data-id="${t.id}" title="Edit">⋯</button><button class="del" data-act="del" data-id="${t.id}" title="Delete">✕</button>`;
+  let row=`<tr class="${hasHist?'trow-click':''}" ${hasHist?`data-texp="${t.id}"`:''}>
+    <td class="l"><div class="tname">${hasHist?`<span class="tchev ${exp?'open':''}">▸</span>`:''}<img class="t-ic" src="${IMG((live&&live.icon)||t.icon||t.item+'.png')}" onerror="this.style.visibility='hidden'" alt=""><span class="tn-name" style="color:${nameColor(t.item)}">${t.item}</span></div></td>
+    <td class="mono">${gp(t.qty)}</td>
+    <td class="mono price">${gp(t.buy)}</td>
+    <td class="mono">${c.soldQty>0?gp(Math.round(c.avgSell)):'<span class="mut">—</span>'}</td>
+    <td class="mono">${profitStr}</td>
+    <td class="l"><div class="tacts">${actions}</div></td>
+  </tr>`;
+  if(hasHist&&exp)row+=histRowHtml(t,6);
+  return row;
+}
+// DETAILED mode: full live-offer lifecycle.
+function fullRow(t,c,live,hasHist,exp){
+  const statusCls=t.status==="sold"?"st-sold":t.status==="partial"?"st-partial":t.status==="selling"?"st-selling":t.status==="bought"?"st-bought":"st-buying";
+  const soldStr=c.soldQty>0?`${gp(c.soldQty)}/${gp(t.qty)}`:'—';
+  const profitStr=c.soldQty>0?`<b class="${c.realized>=0?'pos':'neg'}">${c.realized>=0?'+':''}${abbr(c.realized)}</b> <span class="mut">(${c.roi>=0?'+':''}${c.roi.toFixed(1)}%)</span><div class="profsub">bought ${gp(t.buy)} · sold ${gp(Math.round(c.avgSell))}</div>`:'<span class="mut">—</span>';
+  let actions="";
+  if(t.status==="buying")actions=`<button class="btn2 tbtn" data-act="bought" data-id="${t.id}">✓ Mark bought</button>`;
+  else if(t.status==="bought")actions=`<button class="btn2 tbtn" data-act="sell" data-id="${t.id}">Sell</button>`;
+  else if(t.status==="selling"||t.status==="partial"){
+    actions=`<button class="btn tbtn" data-act="fill" data-id="${t.id}">＋ Record fill</button><button class="btn2 tbtn" data-act="reprice" data-id="${t.id}">Reprice</button>`;
+  }
+  if(t.status==="bought"||t.status==="selling"||t.status==="partial")actions+=`<button class="btn2 tbtn" data-act="sold" data-id="${t.id}">✓ Mark sold</button>`;
+  actions+=`<button class="del" data-act="edit" data-id="${t.id}" title="Edit trade">⋯</button><button class="del" data-act="del" data-id="${t.id}" title="Delete trade">✕</button>`;
+  const soldCls=(c.soldQty>=t.qty&&t.qty>0)?'pos':(c.soldQty>0?'t-part':'mut');
+  const open=t.status!=="sold";
+  const listing=((t.status==="selling"||t.status==="partial")&&c.remaining>0&&t.sellPrice)?`<div class="listline">listing <b>${gp(c.remaining)}</b> @ <b class="t-part">${gp(t.sellPrice)}</b> gp</div>`:'';
+  let row=`<tr class="${hasHist?'trow-click':''}" ${hasHist?`data-texp="${t.id}"`:''}>
+    <td class="l"><div class="tname">${hasHist?`<span class="tchev ${exp?'open':''}">▸</span>`:''}<img class="t-ic" src="${IMG((live&&live.icon)||t.icon||t.item+'.png')}" onerror="this.style.visibility='hidden'" alt=""><span class="tn-name" style="color:${nameColor(t.item)}">${t.item}</span>${hasHist?`<span class="histcount">${t.sells.length} sale${t.sells.length>1?'s':''}</span>`:''}</div></td>
+    <td class="mono">${gp(t.qty)}</td>
+    <td class="mono ${!open?'mut':(c.soldQty>0?'t-part':'')}">${open?gp(c.remaining):'—'}</td>
+    <td class="mono price">${gp(t.buy)}</td>
+    <td class="mono" style="color:var(--gold)">${abbr(c.invested)}</td>
+    <td class="l"><span class="stbadge ${statusCls}">${STATUS_LABEL[t.status]}</span>${listing}</td>
+    <td class="mono ${soldCls}">${soldStr}</td>
+    <td class="mono">${profitStr}</td>
+    <td class="l"><div class="tacts">${actions}</div></td>
+  </tr>`;
+  if(hasHist&&exp)row+=histRowHtml(t,9);
+  return row;
+}
+function applyTradeMode(){
+  const simple=TRADE_MODE==="simple";
+  const sw=document.getElementById("tSellWrap"); if(sw)sw.style.display=simple?"":"none";
+  const ms=document.getElementById("modeSimple"), mf=document.getElementById("modeFull");
+  if(ms)ms.classList.toggle("modeon",simple); if(mf)mf.classList.toggle("modeon",!simple);
+  const hint=document.getElementById("tradeHint");
+  if(hint)hint.innerHTML=simple
+    ?`<b>Simple mode:</b> log a flip with your buy price, and the sell price once it's gone. Profit (after 2% tax) is worked out for you. Switch to <b>Detailed</b> to track live offers.`
+    :`<b>Detailed mode:</b> add a buy, mark it <b>Bought</b> when it fills, then <b>Sell</b> (partial sells allowed) and <b>Mark sold</b> when done. Tax (2%) auto-deducted.`;
+}
 function renderTrades(){
   const bs=document.getElementById("bookSel");
   if(bs)bs.innerHTML=Object.keys(BOOKS.data).map(n=>`<option ${n===BOOKS.current?'selected':''}>${n.replace(/</g,'&lt;')}</option>`).join("");
   document.getElementById("tradeEmpty").style.display=TRADES.length?"none":"block";
+  applyTradeMode();
+  const simple=TRADE_MODE==="simple";
+  document.getElementById("tradeHead").innerHTML=simple
+    ?`<tr><th class="l">Item</th><th>Qty</th><th>Buy each</th><th title="Average price you sold at">Sold each</th><th title="Profit after the 2% tax">Profit</th><th class="l">Actions</th></tr>`
+    :`<tr><th class="l">Item</th><th>Qty</th><th title="Units not yet sold">Remaining</th><th>Buy each</th><th title="Buy price × quantity">Invested</th><th class="l">Status</th><th title="Units sold / total">Sold</th><th title="Realized profit after the 2% tax, on units actually sold">Profit</th><th class="l">Actions</th></tr>`;
   document.getElementById("tradeRows").innerHTML=TRADES.map(t=>{
     const c=tradeCalc(t);
     const live=items.find(x=>x.name.toLowerCase()===t.item.toLowerCase());
-    const statusCls=t.status==="sold"?"st-sold":t.status==="partial"?"st-partial":t.status==="selling"?"st-selling":t.status==="bought"?"st-bought":"st-buying";
-    const soldStr=c.soldQty>0?`${gp(c.soldQty)}/${gp(t.qty)}`:'—';
-    const profitStr=c.soldQty>0?`<b class="${c.realized>=0?'pos':'neg'}">${c.realized>=0?'+':''}${abbr(c.realized)}</b> <span class="mut">(${c.roi>=0?'+':''}${c.roi.toFixed(1)}%)</span><div class="profsub">bought ${gp(t.buy)} · sold ${gp(Math.round(c.avgSell))}</div>`:'<span class="mut">—</span>';
-    let actions="";
-    if(t.status==="buying")actions=`<button class="btn2 tbtn" data-act="bought" data-id="${t.id}">✓ Mark bought</button>`;
-    else if(t.status==="bought")actions=`<button class="btn2 tbtn" data-act="sell" data-id="${t.id}">Sell</button>`;
-    else if(t.status==="selling"||t.status==="partial"){
-      actions=`<button class="btn tbtn" data-act="fill" data-id="${t.id}">＋ Record fill</button><button class="btn2 tbtn" data-act="reprice" data-id="${t.id}">Reprice</button>`;
-    }
-    if(t.status==="bought"||t.status==="selling"||t.status==="partial")actions+=`<button class="btn2 tbtn" data-act="sold" data-id="${t.id}">✓ Mark sold</button>`;
-    actions+=`<button class="del" data-act="edit" data-id="${t.id}" title="Edit trade">⋯</button><button class="del" data-act="del" data-id="${t.id}" title="Delete trade">✕</button>`;
-    const soldCls=(c.soldQty>=t.qty&&t.qty>0)?'pos':(c.soldQty>0?'t-part':'mut');
-    const open=t.status!=="sold";
     const hasHist=(t.sells||[]).length>0;
     const exp=tradeExpanded.has(String(t.id));
-    const listing=((t.status==="selling"||t.status==="partial")&&c.remaining>0&&t.sellPrice)?`<div class="listline">listing <b>${gp(c.remaining)}</b> @ <b class="t-part">${gp(t.sellPrice)}</b> gp</div>`:'';
-    let row=`<tr class="${hasHist?'trow-click':''}" ${hasHist?`data-texp="${t.id}"`:''}>
-      <td class="l"><div class="tname">${hasHist?`<span class="tchev ${exp?'open':''}">▸</span>`:''}<img class="t-ic" src="${IMG((live&&live.icon)||t.icon||t.item+'.png')}" onerror="this.style.visibility='hidden'" alt=""><span class="tn-name" style="color:${nameColor(t.item)}">${t.item}</span>${hasHist?`<span class="histcount">${t.sells.length} sale${t.sells.length>1?'s':''}</span>`:''}</div></td>
-      <td class="mono">${gp(t.qty)}</td>
-      <td class="mono ${!open?'mut':(c.soldQty>0?'t-part':'')}">${open?gp(c.remaining):'—'}</td>
-      <td class="mono price">${gp(t.buy)}</td>
-      <td class="mono" style="color:var(--gold)">${abbr(c.invested)}</td>
-      <td class="l"><span class="stbadge ${statusCls}">${STATUS_LABEL[t.status]}</span>${listing}</td>
-      <td class="mono ${soldCls}">${soldStr}</td>
-      <td class="mono">${profitStr}</td>
-      <td class="l"><div class="tacts">${actions}</div></td>
-    </tr>`;
-    if(hasHist&&exp){
-      const hist=t.sells.map((s,si)=>{
-        const taxEach=sellTax(s.price), prof=(s.price-taxEach)*s.qty - t.buy*s.qty;
-        return `<div class="histline">
-          <div class="hl-main"><span class="hl-n">${si+1}</span><span class="mut">Sold</span> <b class="hl-qty">${gp(s.qty)}</b> <span class="mut">@</span> <b class="hl-price">${gp(s.price)}</b><span class="hl-gp">gp</span> <span class="hl-tax">−${abbr(taxEach*s.qty)} tax</span></div>
-          <div class="hl-end"><span class="histp ${prof>=0?'pos':'neg'}">${prof>=0?'+':''}${abbr(prof)}</span><button class="histbtn" data-act="editsell" data-id="${t.id}" data-si="${si}" title="Edit this sale">✎</button><button class="histbtn" data-act="delsell" data-id="${t.id}" data-si="${si}" title="Remove this sale">✕</button></div>
-        </div>`;
-      }).join("");
-      row+=`<tr class="histrow"><td colspan="9"><div class="histbox"><div class="histh">Sales history</div>${hist}</div></td></tr>`;
-    }
-    return row;
+    return simple?simpleRow(t,c,live,hasHist,exp):fullRow(t,c,live,hasHist,exp);
   }).join("");
 
   // summary — realized profit on top
