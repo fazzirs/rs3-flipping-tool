@@ -372,7 +372,7 @@
    *   ctx = { entry, exit, avgLow24h, avgHigh24h, roi, dailyVol, buyLimit }
    *   opts = { belowAvgPct=0.25, aboveAvgPct=0.25, maxProfitPctOfEntry=100, minVolInLimits=1 }
    */
-  var ANOMALY_DEFAULTS = { belowAvgPct: 0.25, aboveAvgPct: 0.25, maxProfitPctOfEntry: 100, minVolInLimits: 1, staleRank: 3 };
+  var ANOMALY_DEFAULTS = { belowAvgPct: 0.25, aboveAvgPct: 0.25, maxProfitPctOfEntry: 100, minVolInLimits: 1, staleRank: 3, sellSpikePct: 0.06, sellSpikeMinRoi: 8 };
   function anomalyCheck(ctx, opts) {
     ctx = ctx || {}; var o = Object.assign({}, ANOMALY_DEFAULTS, opts || {});
     var flags = [];
@@ -387,6 +387,15 @@
     }
     if (ctx.avgHigh24h > 0 && ctx.exit != null && ctx.exit > ctx.avgHigh24h * (1 + o.aboveAvgPct)) {
       flags.push({ code: "exit-above-avg", msg: "Instabuy is >" + Math.round(o.aboveAvgPct * 100) + "% above its 24h average — likely an isolated high sale, not a real sell price" });
+    }
+    // sell-side spike: your SELL fills at the instabuy price. If that's meaningfully
+    // above its 24h average AND it's driving a juicy ROI, the margin is likely an
+    // illusion (a transient high you won't reliably sell into). Asymmetric on
+    // purpose: a low instasell (buy-side dip) is a real opportunity, not a trap.
+    if (ctx.avgHigh24h > 0 && ctx.exit != null && ctx.roi != null &&
+        ctx.exit > ctx.avgHigh24h * (1 + o.sellSpikePct) && ctx.roi > o.sellSpikeMinRoi &&
+        !flags.some(function (f) { return f.code === "exit-above-avg"; })) {
+      flags.push({ code: "inflated-sell", msg: "Instabuy is " + Math.round((ctx.exit / ctx.avgHigh24h - 1) * 100) + "% above its 24h average — a transient high you likely can't sell into, inflating this margin" });
     }
     if (ctx.roi != null && ctx.roi > o.maxProfitPctOfEntry) {
       flags.push({ code: "profit-too-high", msg: "Theoretical profit exceeds " + o.maxProfitPctOfEntry + "% of the buy price — almost always an artificial spread" });

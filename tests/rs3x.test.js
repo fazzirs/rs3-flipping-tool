@@ -122,6 +122,27 @@ test("anomalyCheck: a stale/very-stale side is flagged (the margin may be fake)"
   assert.ok(aging.ok);
 });
 
+test("anomalyCheck: inflated-sell — instabuy spiked above avg with real ROI is flagged", () => {
+  // Fragile-memento-like: instabuy +11% above 24h avg, instasell ~avg, ROI 36%
+  const bad = C.anomalyCheck({ entry: 6781, exit: 9450, avgLow24h: 6850, avgHigh24h: 8506, roi: 36.6, dailyVol: 11744, buyLimit: 100, worstFreshRank: 2 });
+  assert.ok(bad.flags.some(f => f.code === "inflated-sell"));
+  assert.strictEqual(bad.ok, false);
+});
+
+test("anomalyCheck: inflated-sell does NOT fire on a whole-price move with tiny ROI (Dragonstone)", () => {
+  // both sides ~+11% above avg, margin small (ROI 2.6%) -> legit, not flagged
+  const ok = C.anomalyCheck({ entry: 3334, exit: 3490, avgLow24h: 3031, avgHigh24h: 3105, roi: 2.6, dailyVol: 731507, buyLimit: 1000, worstFreshRank: 1 });
+  assert.ok(!ok.flags.some(f => f.code === "inflated-sell"));
+  assert.ok(ok.ok);
+});
+
+test("anomalyCheck: inflated-sell does NOT fire on a buy-side dip (Iron ore is a real opportunity)", () => {
+  // instasell 8.5% below avg (a dip you buy), instabuy at avg -> legit
+  const ok = C.anomalyCheck({ entry: 435, exit: 483, avgLow24h: 475, avgHigh24h: 489, roi: 9, dailyVol: 703692, buyLimit: 25000, worstFreshRank: 2 });
+  assert.ok(!ok.flags.some(f => f.code === "inflated-sell"));
+  assert.ok(ok.ok);
+});
+
 test("anomalyCheck: thresholds configurable", () => {
   const r = C.anomalyCheck({ entry: 80, exit: 110, avgLow24h: 100, avgHigh24h: 110, roi: 8, dailyVol: 1e6, buyLimit: 1 }, { belowAvgPct: 0.5 });
   assert.ok(r.ok, "20% below avg no longer flagged at a 50% threshold");

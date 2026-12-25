@@ -264,6 +264,25 @@
   .bestrow .name img{width:22px;height:22px;object-fit:contain}
   .bestrow .name a{cursor:pointer;font-weight:600}
   .v1h{color:var(--muted);font-size:10px;margin-left:6px}
+  /* Best Flips is a dense 15-column table — drop secondary columns as the window
+     narrows so the essential flip data stays visible without horizontal scrolling,
+     and let the table shrink to fit (no forced min-width) once trimmed. */
+  @media(max-width:1400px){
+    #bestTable th:nth-child(7),#bestTable td:nth-child(7),   /* Profit/item */
+    #bestTable th:nth-child(11),#bestTable td:nth-child(11){display:none} /* /hr */
+  }
+  @media(max-width:1180px){
+    #bestTable{min-width:0}
+    #bestTable th:nth-child(6),#bestTable td:nth-child(6),   /* Capital */
+    #bestTable th:nth-child(10),#bestTable td:nth-child(10), /* Est. fill */
+    #bestTable th:nth-child(12),#bestTable td:nth-child(12){display:none} /* Volume */
+    .bestrow .name a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}
+  }
+  @media(max-width:960px){
+    #bestTable th:nth-child(13),#bestTable td:nth-child(13), /* Liquidity */
+    #bestTable th:nth-child(14),#bestTable td:nth-child(14){display:none} /* Conf */
+    .bestctl label,.bestctl input,.bestctl select{min-width:0}
+  }
   .confbadge{display:inline-flex;flex-direction:column;align-items:center;min-width:46px;padding:3px 8px;border-radius:7px;font-weight:700;font-size:15px;cursor:pointer;line-height:1.1;border:1px solid transparent}
   .confbadge .confg{font-size:8.5px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;opacity:.85}
   .g-exc{background:rgba(70,207,109,.16);color:#6fe6a0;border-color:rgba(70,207,109,.35)}
