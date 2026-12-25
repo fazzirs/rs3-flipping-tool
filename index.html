@@ -196,6 +196,98 @@
   /* colour the two sides for fast scanning (green buy / red sell, like rs3.exchange) */
   td.c-high{color:#6fe6a0}
   td.c-low{color:#f58b84}
+  /* per-side price freshness dot (independent instabuy/instasell recency) */
+  .fdot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:5px;vertical-align:middle;cursor:help}
+  .f-rank0,.f-rank1{background:#46cf6d}
+  .f-rank2{background:#e6cf42}
+  .f-rank3{background:#e68a3c}
+  .f-rank4{background:#e65151}
+  .f-rank5{background:#5a6374}
+  /* ---- Best Flips Right Now ---- */
+  .bestbar{max-width:1340px;margin:0 auto;width:100%;padding:16px 22px 4px}
+  .besthead h2{font-family:var(--display);font-size:22px;color:var(--gold);font-weight:600;margin:0}
+  .bestsub{color:var(--soft);font-size:12.5px;margin:6px 0 0;max-width:820px;line-height:1.5}
+  .bestctl{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-end;margin-top:14px}
+  .bestctl label{display:flex;flex-direction:column;gap:4px;font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:600}
+  .bestctl input,.bestctl select{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:7px;padding:7px 9px;font:inherit;font-size:12.5px;min-width:110px}
+  .bestctl label.bestchk{flex-direction:row;align-items:center;gap:6px;text-transform:none;letter-spacing:0;font-size:12px;color:var(--soft);font-weight:500}
+  .bestctl label.bestchk input{min-width:0;width:15px;height:15px}
+  .slotsum{max-width:1340px;margin:14px auto 0;padding:0 22px;width:100%}
+  .ss-hint{color:var(--muted);font-size:12px;padding:10px 14px;border:1px dashed var(--line);border-radius:10px}
+  .ss-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  @media(max-width:860px){.ss-grid{grid-template-columns:repeat(3,1fr)}}
+  .ss-cell{background:var(--panel);padding:11px 14px;display:flex;flex-direction:column;gap:4px}
+  .ss-k{font-size:9.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:600}
+  .ss-v{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+  .ss-basket{margin-top:8px;color:var(--soft);font-size:12px;line-height:1.5}
+  .anomrow{opacity:.7}
+  .anomrow .warnflag{color:#e68a3c}
+  /* ---- interactive (Lightweight Charts) detail chart ---- */
+  .advhost{padding:14px 16px 16px}
+  .advbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+  .advints,.advmodes{display:flex;gap:3px}
+  .advint,.advmode,.advreset{background:var(--panel);border:1px solid var(--line);color:var(--muted);border-radius:6px;padding:5px 11px;font:inherit;font-size:12px;cursor:pointer;transition:all .12s}
+  .advint:hover,.advmode:hover,.advreset:hover{color:var(--text);border-color:var(--goldDim)}
+  .advint.on,.advmode.on{background:rgba(240,180,69,.12);color:var(--gold);border-color:var(--lineGold)}
+  .advreset{margin-left:auto}
+  .advlegend{min-height:18px;font-family:var(--mono);font-size:11.5px;color:var(--soft);display:flex;gap:10px;flex-wrap:wrap}
+  .advlegend b{color:var(--gold);font-weight:600}
+  .advlegend .lg-b{color:#6fe6a0}.advlegend .lg-s{color:#f58b84}.advlegend .lg-sp{color:var(--muted)}
+  .advlegend .lg-d{color:#e3a63a}.advlegend .lg-v{color:#8fb0d6}.advlegend .lg-buy{color:#6fe6a0}
+  .advchart{height:460px;width:100%}
+  .advstatus{margin-top:8px;font-size:11px;color:var(--muted);display:flex;align-items:center;gap:7px;min-height:15px}
+  .advspin{display:inline-block;width:11px;height:11px;border:2px solid var(--line);border-top-color:var(--gold);border-radius:50%;animation:spin .7s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  /* ---- Market Activity ---- */
+  .actwrap{max-width:1340px;margin:0 auto;padding:4px 22px 24px;width:100%}
+  .actgrid{margin-bottom:14px}
+  .actrow{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+  @media(max-width:860px){.actrow{grid-template-columns:1fr}}
+  .actcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .acth{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--gold);font-weight:700;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+  .actnote{color:var(--muted);font-size:11.5px;line-height:1.5;margin-top:9px}
+  .acttrend{display:flex;align-items:flex-end;gap:3px;height:58px}
+  .act-bar{flex:1;min-width:3px;background:linear-gradient(180deg,var(--gold),var(--goldDim));border-radius:2px 2px 0 0;opacity:.8}
+  .acttable{width:100%}
+  .acttable th{font-size:10.5px;text-align:right;color:var(--muted);padding:4px 8px}
+  .acttable th.l{text-align:left}
+  .acttable td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
+  .acttable td.l{text-align:left}
+  .acttable .name{display:flex;align-items:center;gap:7px}
+  .acttable .name a{cursor:pointer;font-weight:600}
+  .acttable .alchrow:hover{background:var(--rowHover);cursor:pointer}
+  .bestcount{max-width:1340px;margin:10px auto 0;padding:0 22px;color:var(--muted);font-size:12px}
+  #bestTable th{font-size:10.5px}
+  .bestrow td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+  .bestrow:hover{background:var(--rowHover)}
+  .bestrow .name{display:flex;align-items:center;gap:8px}
+  .bestrow .name img{width:22px;height:22px;object-fit:contain}
+  .bestrow .name a{cursor:pointer;font-weight:600}
+  .v1h{color:var(--muted);font-size:10px;margin-left:6px}
+  .confbadge{display:inline-flex;flex-direction:column;align-items:center;min-width:46px;padding:3px 8px;border-radius:7px;font-weight:700;font-size:15px;cursor:pointer;line-height:1.1;border:1px solid transparent}
+  .confbadge .confg{font-size:8.5px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;opacity:.85}
+  .g-exc{background:rgba(70,207,109,.16);color:#6fe6a0;border-color:rgba(70,207,109,.35)}
+  .g-good{background:rgba(111,168,214,.14);color:#8fc0ea;border-color:rgba(111,168,214,.3)}
+  .g-risk{background:rgba(230,207,66,.14);color:#e6cf42;border-color:rgba(230,207,66,.3)}
+  .g-avoid{background:rgba(230,81,81,.12);color:#f58b84;border-color:rgba(230,81,81,.3)}
+  .riskbadge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:700;text-transform:capitalize;cursor:pointer}
+  .rk-low{background:rgba(70,207,109,.14);color:#6fe6a0}
+  .rk-moderate{background:rgba(230,207,66,.14);color:#e6cf42}
+  .rk-high{background:rgba(230,138,60,.16);color:#e68a3c}
+  .rk-extreme{background:rgba(230,81,81,.16);color:#f58b84}
+  .bestexp td{background:var(--bg2);padding:0}
+  .bkbox{display:grid;grid-template-columns:1.4fr 1fr;gap:24px;padding:14px 18px}
+  @media(max-width:760px){.bkbox{grid-template-columns:1fr}}
+  .bkh{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--gold);font-weight:700;margin-bottom:8px}
+  .bk-f{display:grid;grid-template-columns:120px 90px 38px 90px 1fr;align-items:center;gap:8px;font-size:11.5px;color:var(--soft);margin:3px 0}
+  .bk-f.bk-unk{opacity:.5}
+  .bk-bar{height:6px;background:var(--line);border-radius:4px;overflow:hidden}
+  .bk-bar i{display:block;height:100%;background:var(--gold)}
+  .bk-v{font-variant-numeric:tabular-nums;color:var(--text)}
+  .bk-w{color:var(--muted);font-size:10.5px}
+  .bk-note{color:var(--muted);font-size:10.5px}
+  .bkrisk{margin:0;padding-left:16px;color:var(--soft);font-size:11.5px;line-height:1.6}
+  .bknote{margin-top:10px;color:var(--muted);font-size:11px;line-height:1.5}
   .profitv{font-weight:600;font-size:13.5px;font-variant-numeric:tabular-nums}
   .roiv{font-weight:600;font-size:13px;font-variant-numeric:tabular-nums}
   .roiv .cr{font-size:9px;margin-right:4px;opacity:.8;vertical-align:middle}
@@ -733,6 +825,121 @@
 
 </div><!-- /viewFinder -->
 
+<div id="viewBest" hidden>
+  <div class="bestbar">
+    <div class="besthead">
+      <h2>Best Flips Right Now</h2>
+      <p class="bestsub">Realistic after-tax profit per offer, sized the way RS3.Exchange does it: quantity is capped by the buy limit, your capital per slot, and half of the quieter side's volume in your fill window. Prices and volumes are live; fill times are estimates from recent activity, never guarantees.</p>
+    </div>
+    <div class="bestctl">
+      <label>Cash stack
+        <select id="bestCapital">
+          <option value="0">Any</option>
+          <option value="10000000">10m</option>
+          <option value="50000000" selected>50m</option>
+          <option value="100000000">100m</option>
+          <option value="1000000000">1b</option>
+          <option value="10000000000">10b</option>
+        </select>
+      </label>
+      <label>Fill time
+        <select id="bestFill">
+          <option value="5">5 min</option>
+          <option value="15">15 min</option>
+          <option value="30" selected>30 min</option>
+          <option value="60">1 hour</option>
+          <option value="240">4 hours</option>
+        </select>
+      </label>
+      <label>GE slots
+        <select id="bestSlots">
+          <option value="1">1</option>
+          <option value="3">3 (F2P)</option>
+          <option value="8" selected>8 (members)</option>
+        </select>
+      </label>
+      <label>Liquidity factor<input type="number" id="bestLiqFactor" value="0.5" min="0.05" max="1" step="0.05" title="Share of the quieter side's volume you assume you can capture (RS3.Exchange default 0.5)"></label>
+      <label>Sort
+        <select id="bestSort">
+          <option value="profitOffer">Profit / offer</option>
+          <option value="profitHour">Profit / hour</option>
+          <option value="roi">ROI</option>
+          <option value="fastFill">Fastest fill</option>
+          <option value="volume">Daily volume</option>
+          <option value="confidence">Confidence</option>
+          <option value="lowRisk">Lowest risk</option>
+        </select>
+      </label>
+      <label>Min profit/offer<input type="number" id="bestMinProfit" value="0" min="0"></label>
+      <label>Min volume<input type="number" id="bestMinVol" value="1000" min="0"></label>
+      <label class="bestchk"><input type="checkbox" id="bestHighVol"> High volume only</label>
+      <label class="bestchk"><input type="checkbox" id="bestF2P"> F2P items only</label>
+      <label class="bestchk"><input type="checkbox" id="bestShowAnom"> Show flagged anomalies</label>
+    </div>
+  </div>
+  <div class="slotsum" id="slotSummary"></div>
+  <div class="bestcount" id="bestCount"></div>
+  <div class="wrap">
+    <table id="bestTable">
+      <thead><tr>
+        <th class="l">#</th><th class="l">Item</th>
+        <th title="Place your BUY offer here (instasell price)">Buy @</th>
+        <th title="Place your SELL offer here (instabuy price)">Sell @</th>
+        <th title="Suggested quantity = MIN(buy limit, capital per slot ÷ buy price, liquidity factor × quieter-side volume in the fill window)">Qty</th>
+        <th title="Capital needed for this one offer">Capital</th>
+        <th title="Profit per item after 2% tax">Profit/item</th>
+        <th title="Profit for the whole offer after tax (what this slot makes)">Profit/offer</th>
+        <th title="Return on the capital this offer ties up">ROI</th>
+        <th title="Estimated time for buy + sell to fill, from recent activity (an estimate)">Est. fill</th>
+        <th title="Estimated profit per hour at this fill time">/hr</th>
+        <th title="Daily volume · quieter-side volume in the fill window">Volume</th>
+        <th title="How deep the quieter side is relative to your quantity">Liquidity</th>
+        <th title="Flip confidence 0–100 (click for the breakdown)">Conf</th>
+        <th title="Risk tier (click for reasons)">Risk</th>
+      </tr></thead>
+      <tbody id="bestRows"><tr><td colspan="15" class="loader">Analysing the market…</td></tr></tbody>
+    </table>
+  </div>
+</div><!-- /viewBest -->
+
+<div id="viewActivity" hidden>
+  <div class="bestbar">
+    <div class="besthead">
+      <h2>Market Activity</h2>
+      <p class="bestsub">How much gold is actually changing hands across the whole Grand Exchange right now, from the Wiki's 5-minute trade counts (the same source RS3.Exchange uses). "Busy fills faster" — a busier market means big offers clear quicker.</p>
+    </div>
+  </div>
+  <div class="actwrap" id="activityBody"><div class="loader" style="padding:30px">Measuring the market…</div></div>
+</div><!-- /viewActivity -->
+
+<div id="viewBacktest" hidden>
+  <div class="bestbar">
+    <div class="besthead">
+      <h2>Historical Backtesting</h2>
+      <p class="bestsub">Would these have been good flips? Replays each item over real Wiki history. Entry decisions use only data available at that moment (no look-ahead); the sell is simulated forward from later instabuy activity. Historical averages can't prove a specific offer would have filled, so completion and profit are <b>estimates</b>, clearly split from the spread-only view.</p>
+    </div>
+    <div class="bestctl">
+      <label>Items
+        <select id="btSet">
+          <option value="fav">Favorites</option>
+          <option value="topvol" selected>Top 20 by volume</option>
+          <option value="bestflips">Current Best Flips (top 20)</option>
+        </select>
+      </label>
+      <label>Period
+        <select id="btPeriod">
+          <option value="7d">7 days (hourly)</option>
+          <option value="30d" selected>30 days (6-hourly)</option>
+          <option value="6m">~6 months (daily)</option>
+        </select>
+      </label>
+      <label>Min margin %<input type="number" id="btMinMargin" value="0" min="0" step="0.5" title="Only enter a simulated flip when the after-tax margin is at least this % of the buy price"></label>
+      <button class="btn2" id="btRun" style="align-self:flex-end;padding:8px 18px">Run backtest</button>
+    </div>
+  </div>
+  <div class="actwrap" id="backtestBody"><div class="actnote" style="padding:20px">Pick a set and period, then Run backtest. It fetches each item's real price history and simulates flips over it.</div></div>
+</div><!-- /viewBacktest -->
+
 <div id="viewTrades" hidden>
   <div class="bookbar">
     <span class="tbl">Portfolio</span>
@@ -884,6 +1091,11 @@
   Profit = Margin − 2% RS3 seller tax (items under 50gp &amp; bonds exempt). ROI is profit over buy price. Potential profit = profit × buy limit (per 4h). Click ★ to favorite · click a header to sort. Personal use.
 </footer>
 
+<!-- pure, tested calculation core (tax, freshness, validation, activity) — loaded as a classic script so it works over file:// and on Vercel alike -->
+<script src="calc.js"></script>
+<!-- TradingView Lightweight Charts (vendored locally for offline + Vercel, no build) + the interactive chart controller -->
+<script src="vendor/lightweight-charts.standalone.production.js"></script>
+<script src="chartadv.js"></script>
 <script>
 const API="https://prices.runescape.wiki/api/v2/rs";
 // icons route through our cached edge proxy on the deployed site (same-origin, no wiki redirect); direct to the wiki locally
@@ -981,6 +1193,10 @@ const PIN_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const gp=n=>n==null?"—":n.toLocaleString("en-US");
 const NAME_COLORS={red:"#e65151",blue:"#5b8dff",green:"#46cf6d",yellow:"#e6cf42",white:"#eef1f6",purple:"#b366e6",black:"#aab2c0",orange:"#e68a3c",pink:"#ef79ba",crimson:"#dd3f63",silver:"#c6cedb",gold:"#e3a63a",brown:"#bb8457",grey:"#aab2c0",gray:"#aab2c0",teal:"#39c6b2",cyan:"#45c8e0",lime:"#86d93c",maroon:"#c0506a"};
 function nameColor(n){const w=n.toLowerCase().split(/[^a-z]+/);for(const c in NAME_COLORS)if(w.includes(c))return NAME_COLORS[c];return "var(--gold)";}
+// human-readable "time since last trade"
+function ageStr(s){if(s==null||!isFinite(s)||s<0)return "no recorded trade";if(s<60)return Math.round(s)+"s ago";if(s<3600)return Math.round(s/60)+"m ago";const h=Math.floor(s/3600),m=Math.round((s%3600)/60);return m?h+"h "+m+"m ago":h+"h ago";}
+// per-side freshness dot for the price cells (f = it.fresh.instabuy | .instasell)
+function freshDot(f,sideLabel){if(!f)return "";return `<span class="fdot f-rank${f.rank}" title="${sideLabel}: ${f.label} — ${ageStr(f.ageSeconds)}"></span>`;}
 const abbr=n=>{
   if(n==null)return "—";
   const s=n<0?"-":""; n=Math.abs(n);
@@ -1011,15 +1227,34 @@ async function loadStatic(){
 }
 async function loadLatest(){const r=await getJSON(API+"/latest");LATEST=r.data||{};}
 
+// whole-market short-interval aggregates (one request each gives every item).
+// These update every 5m/1h/24h on the wiki, so there's no point re-fetching on
+// the 6s price loop — refreshed on load and on a slow timer instead.
+let SHORT5={},SHORT1H={},SHORT24H={},SHORT_TS=0;
+async function loadShort(){
+  try{
+    const [m5,h1,h24]=await Promise.all([getJSON(API+"/5m"),getJSON(API+"/1h"),getJSON(API+"/24h")]);
+    SHORT5=m5.data||{}; SHORT1H=h1.data||{}; SHORT24H=h24.data||{}; SHORT_TS=Date.now();
+  }catch(e){/* keep last-known; build() treats absent intervals as "no data", never zero */}
+}
+// freshness thresholds (seconds) — user-configurable via SETTINGS.freshness
+function freshThresholds(){return (SETTINGS&&SETTINGS.freshness)||RSCalc.FRESHNESS_DEFAULTS;}
+
 function build(){
   items=[];
+  const nowSec=Math.floor(Date.now()/1000);
+  const thr=freshThresholds();
+  let dropped=0;
   for(const id in LATEST){
     const m=MAP[id]; if(!m)continue;
     const p=LATEST[id];
-    if(p.high==null||p.low==null)continue;
-    const high=p.high,low=p.low;
+    // validate before anything enters the model: inverted/negative/future-dated
+    // records are rejected, missing (null) is never coerced to zero.
+    const v=RSCalc.validateLatest(p,nowSec);
+    if(!v.usable){dropped++;continue;}
+    const high=v.high,low=v.low;
     const gross=high-low;
-    const tax=high>=50?Math.floor(high*0.02):0;
+    const tax=RSCalc.geTax(high);          // verified RS3 rule (2% >=50gp, uncapped)
     const profit=gross-tax;
     const roi=low>0?profit/low*100:0;
     const limit=m.limit||0;
@@ -1027,6 +1262,9 @@ function build(){
     const srvC=SRV_CHANGES[+id];
     const prev=SNAP_PREV[id];
     const change24h=(srvC!=null)?srvC:((prev!=null&&prev>0)?((low-prev)/prev*100):null);
+    // independent instabuy/instasell freshness + real short-interval activity
+    const fresh=RSCalc.itemFreshness(p.highTime,p.lowTime,nowSec,thr);
+    const act=RSCalc.activitySignals(SHORT5[id]||null,SHORT1H[id]||null,SHORT24H[id]||null,volume);
     items.push({
       id:+id,name:m.name,icon:m.icon||m.name+".png",members:!!m.members,
       high,low,gross,tax,profit,roi,volume,
@@ -1035,13 +1273,16 @@ function build(){
       alchProfit:(m.highalch||0)-low,
       liquidity:limit>0?volume/limit:0,
       change24h,
-      last:Math.max(p.highTime||0,p.lowTime||0)
+      last:Math.max(p.highTime||0,p.lowTime||0),
+      fresh,activity:act,dataFlags:v.flags
     });
   }
+  LAST_DROPPED=dropped;
   render();
   if(typeof checkAlerts==="function")checkAlerts();
   if(typeof trackIndex==="function")trackIndex();
 }
+let LAST_DROPPED=0;
 
 /* ---- daily snapshots (real 24h change) + offline cache ---- */
 let SNAP_PREV={};
@@ -1175,8 +1416,8 @@ function render(){
       <td class="c-rank l mut mono">${i+1}</td>
       <td class="c-name name l"><img loading="eager" decoding="async" src="${IMG(it.icon)}" onerror="this.style.visibility='hidden'">
         <a style="color:${nameColor(it.name)}">${it.name}</a></td>
-      <td class="c-high mono price${fH}" title="${gp(it.high)} gp">${abbr(it.high)}<span class="gp">gp</span></td>
-      <td class="c-low mono price${fL}" title="${gp(it.low)} gp">${abbr(it.low)}<span class="gp">gp</span></td>
+      <td class="c-high mono price${fH}" title="${gp(it.high)} gp">${abbr(it.high)}<span class="gp">gp</span>${it.fresh?freshDot(it.fresh.instabuy,"Instabuy"):""}</td>
+      <td class="c-low mono price${fL}" title="${gp(it.low)} gp">${abbr(it.low)}<span class="gp">gp</span>${it.fresh?freshDot(it.fresh.instasell,"Instasell"):""}</td>
       <td class="c-chg mono">${chCell}</td>
       <td class="c-gross mono price" title="${gp(it.gross)} gp spread">${abbr(it.gross)}</td>
       <td class="c-tax mono mut" title="${it.tax?gp(it.tax)+' gp':'no tax (under 50gp)'}">${it.tax?'-'+abbr(it.tax):'0'}</td>
@@ -1447,16 +1688,18 @@ const GIC={
   trophy:'<svg class="gic" viewBox="0 0 16 16"><path d="M4.5 2.5h7v3a3.5 3.5 0 01-7 0zM4.5 3.5H2v1a2.5 2.5 0 002.5 2.5M11.5 3.5H14v1a2.5 2.5 0 01-2.5 2.5M6 11h4l1 2.5H5z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></svg>'
 };
 const NAV=[
-  {g:"GE Tracker",col:"#36d576",ic:GIC.tracker,tabs:[["finder","Flip Finder"],["portfolio","Portfolio"],["trades","My Trades"],["alerts","Alerts"]]},
+  {g:"GE Tracker",col:"#36d576",ic:GIC.tracker,tabs:[["best","Best Flips"],["finder","Flip Finder"],["backtest","Backtesting"],["portfolio","Portfolio"],["trades","My Trades"],["alerts","Alerts"]]},
   {g:"Money Making",col:"#e0a63a",ic:GIC.coins,tabs:[["alch","High Alch"],["decant","Decanting"],["recipes","Recipes"],["dump","Dump Alerts"],["pump","Pump Alerts"],["stock","Stock Up"]]},
-  {g:"Market",col:"#6fa8d6",ic:GIC.pulse,tabs:[["market","Overview"]]},
+  {g:"Market",col:"#6fa8d6",ic:GIC.pulse,tabs:[["market","Overview"],["activity","Market Activity"]]},
   {g:"Top Items",col:"#b388e0",ic:GIC.trophy,tabs:[["top:Risers","Risers"],["top:Fallers","Fallers"],["top:Most Traded","Most Traded"],["top:Most Expensive","Most Expensive"]]}
 ];
-const VIEWS={finder:"viewFinder",portfolio:"viewPortfolio",trades:"viewTrades",alerts:"viewAlerts",train:"viewTraining",market:"viewMarket",alch:"viewAlch",decant:"viewDecant",recipes:"viewRecipes",dump:"viewDump",pump:"viewPump",stock:"viewStock",slayer:"viewSlayer",item:"viewItem"};
-const VIEW_RENDER={portfolio:renderPortfolio,trades:renderTrades,alerts:renderAlerts,train:renderTraining,market:renderMarket,alch:renderAlch,decant:renderDecant,recipes:renderRecipes,dump:renderDump,pump:renderPump,stock:renderStock,slayer:renderSlayer};
+const VIEWS={best:"viewBest",finder:"viewFinder",backtest:"viewBacktest",portfolio:"viewPortfolio",trades:"viewTrades",alerts:"viewAlerts",train:"viewTraining",market:"viewMarket",activity:"viewActivity",alch:"viewAlch",decant:"viewDecant",recipes:"viewRecipes",dump:"viewDump",pump:"viewPump",stock:"viewStock",slayer:"viewSlayer",item:"viewItem"};
+const VIEW_RENDER={best:renderBest,backtest:renderBacktest,portfolio:renderPortfolio,trades:renderTrades,alerts:renderAlerts,train:renderTraining,market:renderMarket,activity:renderActivity,alch:renderAlch,decant:renderDecant,recipes:renderRecipes,dump:renderDump,pump:renderPump,stock:renderStock,slayer:renderSlayer};
 let curGroup=0;
 function groupOf(v){for(let i=0;i<NAV.length;i++)if(NAV[i].tabs.some(t=>t[0]===v))return i;return curGroup;}
 const TAB_IC={
+  best:'<svg class="nic" viewBox="0 0 16 16"><path d="M8 1.6l1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.9 4.3 14l.8-4.2L2 6.9l4.2-.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>',
+  backtest:'<svg class="nic" viewBox="0 0 16 16"><path d="M8 2.5a5.5 5.5 0 1 0 5.2 3.7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><path d="M8 5v3.2l2 1.3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M13.5 2.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   finder:'<svg class="nic" viewBox="0 0 16 16"><path d="M1 11l4-4 3 3 6-6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 4h3v3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   trades:'<svg class="nic" viewBox="0 0 16 16"><rect x="2.5" y="2" width="11" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5 5.5h6M5 8h6M5 10.5h4" stroke="currentColor" stroke-width="1.2"/></svg>',
   alerts:'<svg class="nic" viewBox="0 0 16 16"><path d="M8 2a4 4 0 00-4 4c0 3-1.5 4-1.5 4h11S12 9 12 6a4 4 0 00-4-4z" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6.5 13a1.5 1.5 0 003 0" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>',
@@ -1469,6 +1712,7 @@ const TAB_IC={
   portfolio:'<svg class="nic" viewBox="0 0 16 16"><rect x="2" y="5" width="12" height="9" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M6 5V3.5A1.5 1.5 0 017.5 2h1A1.5 1.5 0 0110 3.5V5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>',
   train:'<svg class="nic" viewBox="0 0 16 16"><path d="M1 8h3l2-5 3 10 2-5h4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   market:'<svg class="nic" viewBox="0 0 16 16"><path d="M2 14V7M6 14V3M10 14V9M14 14V5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  activity:'<svg class="nic" viewBox="0 0 16 16"><path d="M1 8h3l2-5 3 11 2-7 1.5 3H15" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   "top:Risers":'<svg class="nic" viewBox="0 0 16 16"><path d="M2 12l4-4 3 2 5-6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   "top:Fallers":'<svg class="nic" viewBox="0 0 16 16"><path d="M2 4l4 4 3-2 5 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   "top:Most Traded":'<svg class="nic" viewBox="0 0 16 16"><path d="M8 1.5c1 3-2 3.5-2 6a2 2 0 004 0c0-1-.3-1.6-.6-2.2C10.3 6 12 7.8 12 10a4 4 0 11-8 0c0-3.3 3-5 4-8.5z" fill="none" stroke="currentColor" stroke-width="1.1"/></svg>',
@@ -2747,6 +2991,340 @@ function checkAlerts(){
 /* ---------- item detail (full page) ---------- */
 const itemView=document.getElementById("viewItem");
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!itemView.hidden)closeDetail();});
+/* ---------- Best Flips Right Now (RS3.Exchange-style) ---------- */
+const RISK_ORDER={low:0,moderate:1,high:2,extreme:3};
+const HIGHVOL_DAILY=40000, HIGHVOL_LIMIT=10000;   // RS3.Exchange "high volume" default
+function fmtMins(m){if(m==null)return "—";if(!isFinite(m))return "won't fill";if(m<1)return "<1m";if(m<60)return Math.round(m)+"m";const h=Math.floor(m/60),mm=Math.round(m%60);return mm?h+"h "+mm+"m":h+"h";}
+function liqLabelFor(quieter,qty){
+  if(quieter==null)return {t:"?",c:"rk-moderate"};
+  if(qty<=0)return {t:"—",c:"mut"};
+  const r=quieter/qty;
+  if(r>=4)return {t:"Deep",c:"rk-low"};
+  if(r>=1.5)return {t:"Liquid",c:"rk-low"};
+  if(r>=1)return {t:"Tight",c:"rk-moderate"};
+  return {t:"Thin",c:"rk-high"};
+}
+// Full RS3X analysis for one item given {capitalPerOffer, fillWindow, liquidityFactor}.
+function rs3xPlan(it,o){
+  const entry=it.low, exit=it.high;
+  const m5=SHORT5[it.id]||null, h1=SHORT1H[it.id]||null, h24=SHORT24H[it.id]||null;
+  const sv=RSCalc.sideVolumesForWindow(m5,h1,o.fillWindow,h24);
+  const pq=RSCalc.practicalQuantity({entryPrice:entry,buyLimit:it.limit,capitalPerOffer:o.capitalPerOffer,sideVols:sv,liquidityFactor:o.liqFactor});
+  const qty=pq.qty;
+  const profitPerItem=it.profit;                 // after-tax, from build()
+  const profitPerOffer=profitPerItem*qty;
+  const capitalNeeded=entry*qty;
+  const roi=capitalNeeded>0?profitPerOffer/capitalNeeded*100:0;
+  const ft=RSCalc.fillTimeEstimate(qty,sv,o.fillWindow);
+  const totalH=(ft.totalMinutes!=null&&isFinite(ft.totalMinutes))?ft.totalMinutes/60:null;
+  const profitPerHour=(totalH&&totalH>0)?profitPerOffer/totalH:null;
+  const fr=it.fresh?it.fresh.worstRank:null;
+  const anomaly=RSCalc.anomalyCheck({entry,exit,avgLow24h:h24?h24.avgLowPrice:null,avgHigh24h:h24?h24.avgHighPrice:null,roi:it.roi,dailyVol:it.volume,buyLimit:it.limit,worstFreshRank:fr});
+  // confidence + risk (our enhancement layer)
+  const act=it.activity||{}, pr=act.pressure1h;
+  const spreadPct=entry>0?it.gross/entry*100:0;
+  const risk=RSCalc.riskAssessment({roi:it.roi,dailyVol:it.volume,vol1h:act.vol1h,worstFreshRank:fr,spreadPctOfPrice:spreadPct});
+  const conf=RSCalc.confidenceScore({worstFreshRank:fr,dailyVol:it.volume,buyLimit:it.limit,roiAfterTax:roi,trend:null,buyShare:pr?pr.buyShare:null,riskScore:risk.score},(SETTINGS&&SETTINGS.confWeights)||null);
+  return {it,entry,exit,sv,pq,qty,profitPerItem,profitPerOffer,capitalNeeded,roi,ft,profitPerHour,anomaly,risk,conf};
+}
+function gradeClass(g){return g==="Excellent"?"g-exc":g==="Good"?"g-good":g==="Risky"?"g-risk":"g-avoid";}
+function riskClass(t){return "rk-"+t;}
+const bestExpanded=new Set();
+function readBestCtl(){
+  const g=id=>document.getElementById(id);
+  return {
+    capital:+(g("bestCapital").value||0),
+    fillWindow:+(g("bestFill").value||30),
+    slots:+(g("bestSlots").value||8),
+    liqFactor:+(g("bestLiqFactor").value||0.5),
+    sort:g("bestSort").value,
+    minProfit:+(g("bestMinProfit").value||0),
+    minVol:+(g("bestMinVol").value||0),
+    highVol:g("bestHighVol").checked,
+    f2p:g("bestF2P").checked,
+    showAnom:g("bestShowAnom").checked
+  };
+}
+function renderBest(){
+  const wrap=document.getElementById("bestRows"); if(!wrap)return;
+  if(typeof RSCalc==="undefined"){wrap.innerHTML=`<tr><td colspan="15" class="loader neg">Engine not loaded.</td></tr>`;return;}
+  if(!items||!items.length){wrap.innerHTML=`<tr><td colspan="15" class="loader">Waiting for live data…</td></tr>`;return;}
+  const c=readBestCtl();
+  const perSlot=(c.capital>0&&c.slots>0)?c.capital/c.slots:0;  // RS3X: equal share per slot
+  const o={capitalPerOffer:perSlot,fillWindow:c.fillWindow,liqFactor:c.liqFactor};
+  let anomCount=0, noData=0;
+  let rows=[];
+  for(const it of items){
+    if(!(it.profit>0))continue;
+    if(c.f2p && it.members)continue;
+    if(c.highVol && !((it.volume||0)>=HIGHVOL_DAILY && (it.limit||0)>=HIGHVOL_LIMIT))continue;
+    const a=rs3xPlan(it,o);
+    if(!a.sv){noData++;continue;}              // no two-sided activity data -> can't size responsibly
+    if(a.qty<=0)continue;                      // no realistic quantity -> not a flip
+    if(!a.anomaly.ok){anomCount++; if(!c.showAnom)continue;}
+    if(a.profitPerOffer<c.minProfit)continue;
+    if((it.volume||0)<c.minVol)continue;
+    rows.push(a);
+  }
+  const analysed=rows.length;
+  // sort
+  const sorters={
+    profitOffer:(a,b)=>b.profitPerOffer-a.profitPerOffer,
+    profitHour:(a,b)=>(b.profitPerHour||0)-(a.profitPerHour||0),
+    roi:(a,b)=>b.roi-a.roi,
+    fastFill:(a,b)=>(a.ft.totalMinutes||Infinity)-(b.ft.totalMinutes||Infinity),
+    volume:(a,b)=>(b.it.volume||0)-(a.it.volume||0),
+    confidence:(a,b)=>b.conf.score-a.conf.score||b.profitPerOffer-a.profitPerOffer,
+    lowRisk:(a,b)=>a.risk.score-b.risk.score||b.profitPerOffer-a.profitPerOffer
+  };
+  rows.sort(sorters[c.sort]||sorters.profitOffer);
+  // slot allocation summary (best basket for the chosen slots, ranked by profit/offer)
+  renderSlotSummary(rows,c);
+  document.getElementById("bestCount").innerHTML=
+    `${rows.length.toLocaleString()} flips · fill ${fmtMins(c.fillWindow)} · ${c.capital>0?abbr(c.capital)+" gp over "+c.slots+" slots ("+abbr(perSlot)+"/slot)":"no capital cap"}`+
+    (anomCount?` · <span class="neg">${anomCount} flagged anomal${anomCount===1?'y':'ies'} ${c.showAnom?'shown':'hidden'}</span>`:"");
+  const top=rows.slice(0,80);
+  if(!top.length){wrap.innerHTML=`<tr><td colspan="15" class="loader">No flips match these settings. Lower the minimum profit/volume, raise the cash stack, or widen the fill time.</td></tr>`;return;}
+  wrap.innerHTML=top.map((a,i)=>{
+    const it=a.it, exp=bestExpanded.has(it.id);
+    const liq=liqLabelFor(a.sv?a.sv.quieter:null,a.qty);
+    const anomMark=a.anomaly.ok?"":`<span class="warnflag" title="${a.anomaly.flags.map(f=>f.msg).join(' · ').replace(/"/g,'')}">⚑</span>`;
+    const qWin=a.sv?Math.round(a.sv.quieter):null;
+    const row=`<tr class="bestrow${a.anomaly.ok?'':' anomrow'}" data-bid="${it.id}">
+      <td class="l mut mono">${i+1}</td>
+      <td class="name l"><img loading="lazy" decoding="async" src="${IMG(it.icon)}" onerror="this.style.visibility='hidden'"><a data-detail="${it.id}" style="color:${nameColor(it.name)}">${it.name}</a>${anomMark}</td>
+      <td class="mono c-low" title="${gp(it.low)} gp">${abbr(it.low)}${it.fresh?freshDot(it.fresh.instasell,"Instasell"):""}</td>
+      <td class="mono c-high" title="${gp(it.high)} gp">${abbr(it.high)}${it.fresh?freshDot(it.fresh.instabuy,"Instabuy"):""}</td>
+      <td class="mono" title="bound by ${a.pq.boundBy}">${abbr(a.qty)}</td>
+      <td class="mono mut" title="${gp(a.capitalNeeded)} gp">${abbr(a.capitalNeeded)}</td>
+      <td class="mono mut" title="${gp(a.profitPerItem)} gp after tax">${abbr(a.profitPerItem)}</td>
+      <td class="mono"><b class="pos">${abbr(a.profitPerOffer)}</b></td>
+      <td class="mono">${a.roi.toFixed(1)}%</td>
+      <td class="mono mut" title="buy ~${fmtMins(a.ft.buyMinutes)} · sell ~${fmtMins(a.ft.sellMinutes)}">${fmtMins(a.ft.totalMinutes)}</td>
+      <td class="mono">${a.profitPerHour!=null?abbr(a.profitPerHour):'—'}</td>
+      <td class="mono mut" title="${gp(it.volume)}/day · quieter side ~${qWin!=null?gp(qWin):'?'} in ${fmtMins(c.fillWindow)}">${abbr(it.volume)}${qWin!=null?`<span class="v1h">${abbr(qWin)}</span>`:""}</td>
+      <td><span class="riskbadge ${liq.c}">${liq.t}</span></td>
+      <td><span class="confbadge ${gradeClass(a.conf.grade)}" data-exp-best="${it.id}" title="click for breakdown">${a.conf.score}<span class="confg">${a.conf.grade}</span></span></td>
+      <td><span class="riskbadge ${riskClass(a.risk.tier)}" data-exp-best="${it.id}">${a.risk.tier}</span></td>
+    </tr>`;
+    if(!exp)return row;
+    const facts=a.conf.factors.map(f=>`<div class="bk-f ${f.known?'':'bk-unk'}"><span class="bk-l">${f.label}</span><div class="bk-bar"><i style="width:${Math.round(f.value*100)}%"></i></div><span class="bk-v">${f.known?Math.round(f.value*100)+'%':'n/a'}</span><span class="bk-w">×${(f.weight*100).toFixed(0)}% = ${f.points}</span><span class="bk-note">${f.note}</span></div>`).join("");
+    const reasons=a.risk.reasons.length?a.risk.reasons.map(r=>`<li>${r.msg}</li>`).join(""):"<li>No risk flags.</li>";
+    const anomList=a.anomaly.ok?"":`<div class="bknote neg">⚑ ${a.anomaly.flags.map(f=>f.msg).join("<br>⚑ ")}</div>`;
+    const qexpl=`Qty ${gp(a.qty)} bound by <b>${a.pq.boundBy}</b> · caps: limit ${isFinite(a.pq.caps.limit)?gp(a.pq.caps.limit):'∞'}, capital ${isFinite(a.pq.caps.capital)?gp(a.pq.caps.capital):'∞'}, liquidity ${isFinite(a.pq.caps.liquidity)?gp(a.pq.caps.liquidity):'∞'} (${(c.liqFactor*100).toFixed(0)}% of quieter side ${a.sv?gp(Math.round(a.sv.quieter)):'?'}).`;
+    return row+`<tr class="bestexp"><td colspan="15"><div class="bkbox">
+      <div class="bkcol"><div class="bkh">Confidence ${a.conf.score}/100 · ${a.conf.grade}</div>${facts}</div>
+      <div class="bkcol"><div class="bkh">Risk: ${a.risk.tier} (${a.risk.score}/100)</div><ul class="bkrisk">${reasons}</ul>
+        <div class="bknote">${qexpl}</div>
+        <div class="bknote">Fill estimate: buy ~${fmtMins(a.ft.buyMinutes)}, sell ~${fmtMins(a.ft.sellMinutes)} (from recent activity — an estimate, not a guarantee).</div>
+        ${anomList}
+      </div></div></td></tr>`;
+  }).join("");
+  wrap.querySelectorAll("[data-detail]").forEach(el=>el.onclick=()=>openDetail(+el.dataset.detail));
+  wrap.querySelectorAll("[data-exp-best]").forEach(el=>el.onclick=e=>{e.stopPropagation();const id=+el.dataset.expBest;if(bestExpanded.has(id))bestExpanded.delete(id);else bestExpanded.add(id);renderBest();});
+}
+function renderSlotSummary(rows,c){
+  const el=document.getElementById("slotSummary"); if(!el)return;
+  if(!c.capital||c.capital<=0){el.innerHTML=`<div class="ss-hint">Set a cash stack to see the best basket across your ${c.slots} GE slot${c.slots>1?'s':''}.</div>`;return;}
+  // only non-anomalous flips are eligible for the basket
+  const cands=rows.filter(a=>a.anomaly.ok).map(a=>({id:a.it.id,name:a.it.name,profitPerOffer:a.profitPerOffer,qty:a.qty,capitalNeeded:a.capitalNeeded,totalMinutes:a.ft.totalMinutes}));
+  const alloc=RSCalc.allocateSlots(cands,{capital:c.capital,slots:c.slots});
+  const names=alloc.picks.map(p=>p.name).join(", ")||"—";
+  el.innerHTML=`<div class="ss-grid">
+    <div class="ss-cell"><span class="ss-k">Combined profit</span><span class="ss-v pos">${abbr(alloc.combinedProfit)}</span></div>
+    <div class="ss-cell"><span class="ss-k">Combined ROI</span><span class="ss-v">${alloc.combinedRoi.toFixed(1)}%</span></div>
+    <div class="ss-cell"><span class="ss-k">Capital committed</span><span class="ss-v">${abbr(alloc.capitalCommitted)}</span></div>
+    <div class="ss-cell"><span class="ss-k">Capital remaining</span><span class="ss-v">${abbr(alloc.capitalRemaining)}</span></div>
+    <div class="ss-cell"><span class="ss-k">Slots used</span><span class="ss-v">${alloc.slotsUsed}/${alloc.slots}</span></div>
+    <div class="ss-cell"><span class="ss-k">Est. completion</span><span class="ss-v">${fmtMins(alloc.estCompletionMinutes)}</span></div>
+  </div><div class="ss-basket">Basket: ${names}</div>`;
+}
+// wire controls once
+["bestCapital","bestFill","bestSlots","bestLiqFactor","bestSort","bestMinProfit","bestMinVol","bestHighVol","bestF2P","bestShowAnom"].forEach(id=>{
+  const el=document.getElementById(id); if(el)el.addEventListener("input",()=>{if(curView==="best")renderBest();});
+});
+
+/* ---------- Market Activity (RS3X plan P6) ---------- */
+// total gp changing hands, from the whole-market 5-min trade counts (/24h, /1h)
+function computeMarketActivity(){
+  function sum(src){
+    let buyGp=0,sellGp=0,buyV=0,sellV=0,n=0; const per=[];
+    for(const id in src){
+      const v=src[id]; const ah=v.avgHighPrice,al=v.avgLowPrice,hv=v.highPriceVolume||0,lv=v.lowPriceVolume||0;
+      let g=0; if(ah){buyGp+=ah*hv;g+=ah*hv;} if(al){sellGp+=al*lv;g+=al*lv;}
+      buyV+=hv;sellV+=lv;n++; if(g>0)per.push({id:+id,gp:g,vol:hv+lv});
+    }
+    return {buyGp,sellGp,gp:buyGp+sellGp,buyV,sellV,n,per};
+  }
+  const d24=sum(SHORT24H), d1=sum(SHORT1H);
+  const avgHourly=d24.gp/24;
+  const ratio=avgHourly>0?d1.gp/avgHourly:null;
+  const cls=ratio==null?{t:"Unknown",c:"rk-moderate"}:ratio>=1.3?{t:"Busy",c:"rk-low"}:ratio<=0.7?{t:"Quiet",c:"rk-high"}:{t:"Normal",c:"rk-moderate"};
+  d24.per.sort((a,b)=>b.gp-a.gp);
+  return {d24,d1,avgHourly,ratio,cls,tax24:d24.sellGp*0.02};
+}
+// self-building daily history (the app retains a per-day total so week/month trends accrue over time)
+function saveMktDay(gp,tax){
+  try{
+    const k="rs3flip_mktdays"; const m=JSON.parse(localStorage.getItem(k)||"{}");
+    m[todayStr()]={gp,tax,t:Date.now()};
+    const keys=Object.keys(m).sort(); while(keys.length>120){delete m[keys.shift()];}
+    localStorage.setItem(k,JSON.stringify(m));
+  }catch(e){}
+}
+function loadMktDays(){try{return JSON.parse(localStorage.getItem("rs3flip_mktdays")||"{}");}catch(e){return {};}}
+function renderActivity(){
+  const el=document.getElementById("activityBody"); if(!el)return;
+  if(!SHORT24H||!Object.keys(SHORT24H).length){el.innerHTML=`<div class="loader" style="padding:30px">Waiting for market data… (the 5m/1h/24h feed loads a moment after prices)</div>`;loadShort().then(()=>{if(curView==="activity")renderActivity();});return;}
+  const a=computeMarketActivity();
+  saveMktDay(a.d24.gp,a.tax24);
+  const days=loadMktDays(); const dayKeys=Object.keys(days).sort();
+  const buyPct=a.d24.gp>0?Math.round(a.d24.buyGp/a.d24.gp*100):0, sellPct=100-buyPct;
+  // top traded by value
+  const top=a.d24.per.slice(0,15).map((p,i)=>{
+    const m=MAP[p.id]||{}; const nm=m.name||("Item "+p.id);
+    return `<tr class="alchrow" data-id="${p.id}"><td class="l mut mono">${i+1}</td>
+      <td class="name l"><img loading="lazy" src="${IMG(m.icon||nm+'.png')}" onerror="this.style.visibility='hidden'" style="width:20px;height:20px"><a style="color:${nameColor(nm)}">${nm}</a></td>
+      <td class="mono"><b class="pos">${abbr(p.gp)}</b></td><td class="mono mut">${abbr(p.vol)}</td></tr>`;
+  }).join("");
+  // accumulating daily history (week/month comparisons become available as it fills)
+  let trendHtml="";
+  if(dayKeys.length>=2){
+    const vals=dayKeys.map(k=>days[k].gp); const mx=Math.max(...vals);
+    const bars=dayKeys.slice(-30).map(k=>{const h=Math.max(3,Math.round(days[k].gp/mx*54));const d=new Date(k);return `<div class="act-bar" style="height:${h}px" title="${k}: ${abbr(days[k].gp)} gp traded"></div>`;}).join("");
+    // week-over-week if we have >=8 days
+    let wow="";
+    if(dayKeys.length>=8){
+      const last7=vals.slice(-7).reduce((s,v)=>s+v,0)/Math.min(7,vals.length);
+      const prev7=vals.slice(-14,-7); const prevAvg=prev7.length?prev7.reduce((s,v)=>s+v,0)/prev7.length:null;
+      if(prevAvg){const ch=(last7-prevAvg)/prevAvg*100;wow=`<span class="${ch>=0?'pos':'neg'}">${ch>=0?'▲':'▼'}${Math.abs(ch).toFixed(0)}% vs the week before</span>`;}
+    }
+    trendHtml=`<div class="actcard"><div class="acth">Daily gold traded (building over time) ${wow}</div><div class="acttrend">${bars}</div><div class="actnote">${dayKeys.length} day${dayKeys.length>1?'s':''} collected. This chart grows each day you open the app — week and month comparisons unlock as it fills.</div></div>`;
+  }else{
+    trendHtml=`<div class="actcard"><div class="acth">Daily gold traded (building over time)</div><div class="actnote">Day 1 of collection. The Wiki only exposes a trailing window, so weekly/monthly and busiest-hour history is something the app accumulates as you use it (nothing invented).</div></div>`;
+  }
+  el.innerHTML=`
+  <div class="ss-grid actgrid">
+    <div class="ss-cell"><span class="ss-k">GP traded · 24h</span><span class="ss-v pos">${abbr(a.d24.gp)}</span></div>
+    <div class="ss-cell"><span class="ss-k">GP traded · last hour</span><span class="ss-v">${abbr(a.d1.gp)}</span></div>
+    <div class="ss-cell"><span class="ss-k">Tax paid · 24h (2%)</span><span class="ss-v">${abbr(a.tax24)}</span></div>
+    <div class="ss-cell"><span class="ss-k">Avg per hour · 24h</span><span class="ss-v">${abbr(a.avgHourly)}</span></div>
+    <div class="ss-cell"><span class="ss-k">Items trading · 24h</span><span class="ss-v">${a.d24.n.toLocaleString()}</span></div>
+    <div class="ss-cell"><span class="ss-k">Conditions now</span><span class="ss-v"><span class="riskbadge ${a.cls.c}">${a.cls.t}</span> ${a.ratio!=null?a.ratio.toFixed(2)+'×':''}</span></div>
+  </div>
+  <div class="actrow">
+    <div class="actcard">
+      <div class="acth">Buy vs sell flow · 24h</div>
+      <div class="pressbar"><div class="pb-buy" style="width:${buyPct}%">${buyPct>=12?buyPct+'% instabuys':''}</div><div class="pb-sell" style="width:${sellPct}%">${sellPct>=12?sellPct+'% instasells':''}</div></div>
+      <div class="actnote">${abbr(a.d24.buyGp)} gp bought at the instabuy price · ${abbr(a.d24.sellGp)} gp sold at the instasell price. ${a.ratio!=null?`The last hour is running ${a.ratio.toFixed(2)}× the 24h hourly average — `+(a.ratio>=1.3?'busier than usual (big offers fill faster).':a.ratio<=0.7?'quieter than usual (offers may be slower).':'about normal.'):''}</div>
+    </div>
+    ${trendHtml}
+  </div>
+  <div class="actcard">
+    <div class="acth">Most traded by value · last 24h</div>
+    <table class="acttable"><thead><tr><th class="l">#</th><th class="l">Item</th><th>GP traded</th><th>Units</th></tr></thead><tbody>${top}</tbody></table>
+  </div>`;
+  el.querySelectorAll(".alchrow").forEach(tr=>tr.onclick=()=>openDetail(+tr.dataset.id));
+}
+
+/* ---------- Historical Backtesting (RS3X plan P7) ---------- */
+const BT_PERIODS={"7d":{lookback:"7d",intervalSec:3600,maxHold:24},"30d":{lookback:"30d",intervalSec:21600,maxHold:8},"6m":{lookback:"6m",intervalSec:86400,maxHold:10}};
+let BT_WIRED=false, BT_RUNNING=false;
+const BT_STABILITY={}; // id -> stability, the number that would feed the confidence "historical stability" factor
+function renderBacktest(){
+  if(BT_WIRED)return;
+  const btn=document.getElementById("btRun"); if(btn)btn.onclick=runBacktest;
+  BT_WIRED=true;
+}
+function btItemSet(which){
+  if(which==="fav")return Array.from(FAV).map(id=>items.find(x=>x.id===id)).filter(Boolean).slice(0,20);
+  if(which==="bestflips"){
+    const o={capitalPerOffer:50000000/8,fillWindow:30,liqFactor:0.5};
+    return items.filter(it=>it.profit>0).map(it=>rs3xPlan(it,o)).filter(a=>a.sv&&a.qty>0&&a.anomaly.ok)
+      .sort((a,b)=>b.profitPerOffer-a.profitPerOffer).slice(0,20).map(a=>a.it);
+  }
+  return items.filter(it=>it.volume>0).sort((a,b)=>b.volume-a.volume).slice(0,20); // topvol
+}
+async function runBacktest(){
+  if(BT_RUNNING)return; BT_RUNNING=true;
+  const body=document.getElementById("backtestBody");
+  const set=document.getElementById("btSet").value, periodKey=document.getElementById("btPeriod").value;
+  const minMargin=+(document.getElementById("btMinMargin").value||0);
+  const cfg=BT_PERIODS[periodKey];
+  const list=btItemSet(set);
+  if(!list.length){body.innerHTML=`<div class="actnote" style="padding:20px">No items in that set${set==="fav"?" — star some items first.":"."}</div>`;BT_RUNNING=false;return;}
+  body.innerHTML=`<div class="loader" style="padding:24px"><span class="advspin"></span> Running backtest over ${list.length} items (${periodKey})… <span id="btProg">0</span>/${list.length}</div>`;
+  const results=[]; let done=0;
+  // throttled fetch+run (4 at a time) to be gentle on the API
+  async function one(it){
+    try{
+      const r=await getJSON(tsURL(it.id,cfg.lookback));
+      const arr=(Array.isArray(r)?r:(r.data||[])).map(d=>({t:d.timestamp,ib:d.avgHighPrice,is:d.avgLowPrice,ibv:d.highPriceVolume||0,isv:d.lowPriceVolume||0}));
+      const bt=RSCalc.backtestFlips(arr,{intervalSec:cfg.intervalSec,maxHoldIntervals:cfg.maxHold,taxExempt:false,minMarginPct:minMargin});
+      if(bt.stability!=null)BT_STABILITY[it.id]=bt.stability;
+      results.push({it,bt});
+    }catch(e){/* skip items whose history fails */}
+    done++; const pe=document.getElementById("btProg"); if(pe)pe.textContent=done;
+  }
+  const queue=list.slice(); const workers=[];
+  for(let k=0;k<4;k++)workers.push((async()=>{while(queue.length){await one(queue.shift());}})());
+  await Promise.all(workers);
+  BT_RUNNING=false;
+  if(curView!=="backtest")return;
+  renderBacktestResults(results,periodKey,cfg);
+}
+function renderBacktestResults(results,periodKey,cfg){
+  const body=document.getElementById("backtestBody");
+  const withData=results.filter(r=>r.bt.spread.intervals>=4);
+  if(!withData.length){body.innerHTML=`<div class="actnote" style="padding:20px">Not enough historical data for these items over ${periodKey}.</div>`;return;}
+  // aggregate
+  let flips=0,succ=0,fail=0,totProfit=0,sumRoiW=0,roiW=0,sumComp=0,compN=0,maxDD=0,persSum=0;
+  withData.forEach(r=>{const s=r.bt.sim;flips+=s.totalFlips;succ+=s.successful;fail+=s.failed;totProfit+=s.totalProfit;
+    if(s.totalFlips){sumRoiW+=s.avgRoi*s.totalFlips;roiW+=s.totalFlips;}
+    if(s.avgCompletionSec){sumComp+=s.avgCompletionSec;compN++;}
+    maxDD=Math.max(maxDD,s.maxDrawdown);persSum+=r.bt.spread.persistence;});
+  const successRate=flips?succ/flips*100:0;
+  const avgRoi=roiW?sumRoiW/roiW:0;
+  const avgComp=compN?sumComp/compN:null;
+  const avgPers=persSum/withData.length*100;
+  const fmtDur=s=>s==null?"—":s<3600?Math.round(s/60)+"m":s<86400?(s/3600).toFixed(1)+"h":(s/86400).toFixed(1)+"d";
+  // rank items
+  const ranked=withData.slice().sort((a,b)=>b.bt.sim.totalProfit-a.bt.sim.totalProfit);
+  const rows=ranked.map((r,i)=>{
+    const it=r.it,sp=r.bt.spread,s=r.bt.sim;
+    return `<tr class="alchrow" data-id="${it.id}"><td class="l mut mono">${i+1}</td>
+      <td class="name l"><img loading="lazy" src="${IMG(it.icon)}" onerror="this.style.visibility='hidden'" style="width:20px;height:20px"><a style="color:${nameColor(it.name)}">${it.name}</a></td>
+      <td class="mono mut">${Math.round(sp.persistence*100)}%</td>
+      <td class="mono">${s.totalFlips}</td>
+      <td class="mono">${Math.round(s.successRate*100)}%</td>
+      <td class="mono"><b class="${s.totalProfit>=0?'pos':'neg'}">${s.totalProfit>=0?'+':''}${abbr(s.totalProfit)}</b></td>
+      <td class="mono">${s.avgRoi.toFixed(1)}%</td>
+      <td class="mono mut">${fmtDur(s.avgCompletionSec)}</td>
+      <td class="mono mut">${abbr(s.maxDrawdown)}</td>
+      <td class="mono">${Math.round((BT_STABILITY[it.id]||0)*100)}</td></tr>`;
+  }).join("");
+  const best=ranked[0], worst=ranked[ranked.length-1];
+  body.innerHTML=`
+  <div class="ss-grid actgrid">
+    <div class="ss-cell"><span class="ss-k">Simulated flips</span><span class="ss-v">${flips.toLocaleString()}</span></div>
+    <div class="ss-cell"><span class="ss-k">Success rate</span><span class="ss-v ${successRate>=60?'pos':''}">${successRate.toFixed(0)}%</span></div>
+    <div class="ss-cell"><span class="ss-k">Total est. profit</span><span class="ss-v ${totProfit>=0?'pos':'neg'}">${abbr(totProfit)}</span></div>
+    <div class="ss-cell"><span class="ss-k">Avg ROI / flip</span><span class="ss-v">${avgRoi.toFixed(1)}%</span></div>
+    <div class="ss-cell"><span class="ss-k">Avg completion</span><span class="ss-v">${fmtDur(avgComp)}</span></div>
+    <div class="ss-cell"><span class="ss-k">Spread persistence</span><span class="ss-v">${avgPers.toFixed(0)}%</span></div>
+  </div>
+  <div class="actrow">
+    <div class="actcard"><div class="acth">Best performer</div><div style="font-size:15px;color:var(--gold);font-weight:600">${best.it.name}</div><div class="actnote">${best.bt.sim.successful}/${best.bt.sim.totalFlips} flips completed · est. ${abbr(best.bt.sim.totalProfit)} gp over ${periodKey} · ${Math.round(best.bt.spread.persistence*100)}% of intervals had a profitable spread.</div></div>
+    <div class="actcard"><div class="acth">Weakest performer</div><div style="font-size:15px;color:#f58b84;font-weight:600">${worst.it.name}</div><div class="actnote">${worst.bt.sim.successful}/${worst.bt.sim.totalFlips} flips completed · est. ${abbr(worst.bt.sim.totalProfit)} gp · a wide quoted spread here was far less reliable than it looks live.</div></div>
+  </div>
+  <div class="actcard">
+    <div class="acth">Per-item results · ${periodKey} <span class="actnote" style="margin:0;text-transform:none;letter-spacing:0">spread persistence = % of intervals a profitable after-tax margin existed · stability feeds the confidence score</span></div>
+    <table class="acttable"><thead><tr><th class="l">#</th><th class="l">Item</th><th>Spread live</th><th>Flips</th><th>Win%</th><th>Est. profit</th><th>Avg ROI</th><th>Avg time</th><th>Max DD</th><th>Stab</th></tr></thead><tbody>${rows}</tbody></table>
+  </div>
+  <div class="actnote">Spread-based and execution-aware views are deliberately separate: "Spread live" is how often a profitable margin simply existed; the flip columns simulate actually filling a buy then a sell from later activity. Both come only from recorded Wiki averages — real fills depend on order queues this data can't see, so treat profit and timing as honest estimates, not guarantees.</div>`;
+  body.querySelectorAll(".alchrow").forEach(tr=>tr.onclick=()=>openDetail(+tr.dataset.id));
+}
+
 function closeDetail(){showView("finder");}
 itemView.addEventListener("click",e=>{const r=e.target.closest(".rcard");if(r)openDetail(+r.dataset.id);});
 
@@ -2994,7 +3572,7 @@ async function openDetail(id){
     <div class="presswrap" id="pressurebox"></div>
 
     <div class="dchart">
-      <div class="chartwrap" id="chartwrap"><div class="ctitle">Loading price history…</div></div>
+      <div class="advhost" id="advHost"><div class="ctitle" style="padding:16px">Loading interactive chart…</div></div>
     </div>
 
     <div class="stats dstats">
@@ -3011,14 +3589,23 @@ async function openDetail(id){
     ${relHtml}
     </div>`;
   showView("item");
-  try{
-    await fetchSeries(id,RANGE_CFG[DET.range].lookback);
-    if(DET.id!==id)return; // user navigated away before fetch finished
-    const w=document.getElementById("chartwrap"); if(w){w.innerHTML=buildChart(seriesForRange(DET.range),DET.range);wireChart();fillPressure();}
-  }catch(e){
-    const w=document.getElementById("chartwrap"); if(w)w.innerHTML=`<div class="ctitle neg">Could not load price history.</div>`;
-  }
+  mountAdvChart(id);
 }
+// interactive Lightweight-Charts chart on the detail page (one reused instance)
+let ADV=null;
+function mountAdvChart(id){
+  const host=document.getElementById("advHost"); if(!host)return;
+  if(typeof AdvChart==="undefined"||typeof LightweightCharts==="undefined"){host.innerHTML=`<div class="ctitle neg" style="padding:16px">Chart library not loaded.</div>`;return;}
+  // the detail page HTML is rebuilt each open, so the old host is detached — dispose + recreate
+  if(ADV&&ADV.chart){try{ADV.chart.remove();}catch(e){}}
+  host.innerHTML="";ADV=new AdvChart(host);
+  ADV.load(id);
+}
+// feed the buy/sell pressure box from the chart's loaded intraday data
+window.onAdvData=function(pts){
+  const el=document.getElementById("pressurebox"); if(!el||typeof pressureHtml!=="function")return;
+  el.innerHTML=pressureHtml(pts.map(p=>({bvol:p.ibv||0,svol:p.isv||0})));
+};
 
 const CIRC=62.83;
 function resetRing(){
@@ -3044,6 +3631,7 @@ async function init(){
     const snaps=loadSnapshots();
     build(); buildTicker(); fillItemNames(); setStatus(); resetRing();
     saveSnapshotToday(snaps); saveCache();
+    loadShort().then(()=>build());                                            // short-interval activity (5m/1h/24h) once it answers
     loadServerChanges().then(()=>{ if(Object.keys(SRV_CHANGES).length)build(); }); // real 24h change once the watcher answers
   }
   catch(e){
@@ -3216,6 +3804,8 @@ renderNav("finder");
 
 let tickerTick=0;
 setInterval(async()=>{try{await loadLatest();build();if(++tickerTick%20===0)buildTicker();if(tickerTick%10===0)saveCache();if(tickerTick%30===0)loadServerChanges();if(tickerTick%10===0)checkMoveNotify();setStatus();}catch(e){}finally{resetRing();}},6000);
+// refresh the short-interval market aggregates every 2 min (they change at most every 5 min upstream)
+setInterval(()=>{loadShort();},120000);
 init();
 </script>
 </body>
