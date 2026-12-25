@@ -3038,7 +3038,8 @@ function rs3xPlan(it,o){
   const totalH=(ft.totalMinutes!=null&&isFinite(ft.totalMinutes))?ft.totalMinutes/60:null;
   const profitPerHour=(totalH&&totalH>0)?profitPerOffer/totalH:null;
   const fr=it.fresh?it.fresh.worstRank:null;
-  const anomaly=RSCalc.anomalyCheck({entry,exit,avgLow24h:h24?h24.avgLowPrice:null,avgHigh24h:h24?h24.avgHighPrice:null,roi:it.roi,dailyVol:it.volume,buyLimit:it.limit,worstFreshRank:fr});
+  const anomaly=RSCalc.anomalyCheck({entry,exit,avgLow24h:h24?h24.avgLowPrice:null,avgHigh24h:h24?h24.avgHighPrice:null,roi:it.roi,dailyVol:it.volume,buyLimit:it.limit,
+    instabuyRank:it.fresh?it.fresh.instabuy.rank:null,instasellRank:it.fresh?it.fresh.instasell.rank:null});
   // confidence + risk (our enhancement layer)
   const act=it.activity||{}, pr=act.pressure1h;
   const spreadPct=entry>0?it.gross/entry*100:0;
@@ -3101,7 +3102,7 @@ function renderBest(){
   renderSlotSummary(rows,c);
   document.getElementById("bestCount").innerHTML=
     `${rows.length.toLocaleString()} flips · fill ${fmtMins(c.fillWindow)} · ${c.capital>0?abbr(c.capital)+" gp over "+c.slots+" slots ("+abbr(perSlot)+"/slot)":"no capital cap"}`+
-    (anomCount?` · <span class="neg">${anomCount} flagged anomal${anomCount===1?'y':'ies'} ${c.showAnom?'shown':'hidden'}</span>`:"");
+    (anomCount?` · <span class="mut">${anomCount} low-quality ${c.showAnom?'shown':'filtered'} <span style="opacity:.7">(stale/outlier spreads — tick “Show flagged anomalies” to see them)</span></span>`:"");
   const top=rows.slice(0,80);
   if(!top.length){wrap.innerHTML=`<tr><td colspan="15" class="loader">No flips match these settings. Lower the minimum profit/volume, raise the cash stack, or widen the fill time.</td></tr>`;return;}
   wrap.innerHTML=top.map((a,i)=>{

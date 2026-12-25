@@ -112,14 +112,24 @@ test("anomalyCheck: exit far above avg, absurd ROI, and thin volume all flag", (
   assert.strictEqual(r.ok, false);
 });
 
-test("anomalyCheck: a stale/very-stale side is flagged (the margin may be fake)", () => {
-  const stale = C.anomalyCheck({ entry: 1102, exit: 1510, avgLow24h: 1441, avgHigh24h: 1509, roi: 34, dailyVol: 1e5, buyLimit: 100, worstFreshRank: 4 });
+test("anomalyCheck: stale-side fires only when a stale side's price is also off-average", () => {
+  // Cadantine case: instasell very stale (rank 4) AND 23.5% below its 24h avg -> fake margin
+  const stale = C.anomalyCheck({ entry: 1102, exit: 1510, avgLow24h: 1441, avgHigh24h: 1509, roi: 34, dailyVol: 1e5, buyLimit: 100, instasellRank: 4, instabuyRank: 2 });
   assert.ok(stale.flags.some(f => f.code === "stale-side"));
   assert.strictEqual(stale.ok, false);
-  // an "aging" (rank 2) side is still fresh enough — not flagged
-  const aging = C.anomalyCheck({ entry: 251, exit: 274, avgLow24h: 255, avgHigh24h: 272, roi: 7, dailyVol: 5e6, buyLimit: 25000, worstFreshRank: 2 });
-  assert.ok(!aging.flags.some(f => f.code === "stale-side"));
-  assert.ok(aging.ok);
+});
+
+test("anomalyCheck: a stale side at a NORMAL price is NOT flagged (staleness alone is fine)", () => {
+  // instasell stale (rank 3) but price is right at its 24h average -> legit, show it
+  const ok = C.anomalyCheck({ entry: 254, exit: 274, avgLow24h: 255, avgHigh24h: 272, roi: 7, dailyVol: 5e6, buyLimit: 25000, instasellRank: 3, instabuyRank: 1 });
+  assert.ok(!ok.flags.some(f => f.code === "stale-side"));
+  assert.ok(ok.ok);
+});
+
+test("anomalyCheck: a FRESH side far off average is not a stale-side anomaly", () => {
+  // instasell fresh (rank 1) even though 20% below avg -> a real live dip, not stale
+  const ok = C.anomalyCheck({ entry: 200, exit: 240, avgLow24h: 255, avgHigh24h: 250, roi: 18, dailyVol: 5e6, buyLimit: 25000, instasellRank: 1, instabuyRank: 1 });
+  assert.ok(!ok.flags.some(f => f.code === "stale-side"));
 });
 
 test("anomalyCheck: inflated-sell — instabuy spiked above avg with real ROI is flagged", () => {

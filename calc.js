@@ -372,15 +372,21 @@
    *   ctx = { entry, exit, avgLow24h, avgHigh24h, roi, dailyVol, buyLimit }
    *   opts = { belowAvgPct=0.25, aboveAvgPct=0.25, maxProfitPctOfEntry=100, minVolInLimits=1 }
    */
-  var ANOMALY_DEFAULTS = { belowAvgPct: 0.25, aboveAvgPct: 0.25, maxProfitPctOfEntry: 100, minVolInLimits: 1, staleRank: 3, sellSpikePct: 0.06, sellSpikeMinRoi: 8 };
+  var ANOMALY_DEFAULTS = { belowAvgPct: 0.25, aboveAvgPct: 0.25, maxProfitPctOfEntry: 100, minVolInLimits: 1, staleRank: 3, staleDeviation: 0.10, sellSpikePct: 0.06, sellSpikeMinRoi: 8 };
   function anomalyCheck(ctx, opts) {
     ctx = ctx || {}; var o = Object.assign({}, ANOMALY_DEFAULTS, opts || {});
     var flags = [];
-    // a stale/very-stale (or unknown) side means the quoted spread is against a
-    // price that may no longer exist — the margin can be an illusion. rank: 3
-    // stale, 4 very stale, 5 unknown.
-    if (ctx.worstFreshRank != null && ctx.worstFreshRank >= o.staleRank) {
-      flags.push({ code: "stale-side", msg: ctx.worstFreshRank >= 5 ? "A price has no recorded trade time — the spread can't be trusted" : "Buy or sell price hasn't traded recently (" + (ctx.worstFreshRank >= 4 ? "very stale" : "stale") + ") — the margin may not be real" });
+    // Staleness alone is NOT an anomaly — most items sit idle on their quieter
+    // side, which the freshness dots + confidence score already reflect. It only
+    // signals a fake margin when a stale side's price ALSO sits well off its 24h
+    // average (a stale outlier you can't actually trade at — the Cadantine case).
+    // instasellRank/instabuyRank are per-side freshness ranks (0 fresh .. 5 unknown).
+    var sellStale = ctx.instasellRank != null && ctx.instasellRank >= o.staleRank &&
+      ctx.avgLow24h > 0 && ctx.entry != null && ctx.entry < ctx.avgLow24h * (1 - o.staleDeviation);
+    var buyStale = ctx.instabuyRank != null && ctx.instabuyRank >= o.staleRank &&
+      ctx.avgHigh24h > 0 && ctx.exit != null && ctx.exit > ctx.avgHigh24h * (1 + o.staleDeviation);
+    if (sellStale || buyStale) {
+      flags.push({ code: "stale-side", msg: "A stale price sits " + Math.round(o.staleDeviation * 100) + "%+ off its 24h average — a stale outlier you likely can't trade at, so this margin may not be real" });
     }
     if (ctx.avgLow24h > 0 && ctx.entry != null && ctx.entry < ctx.avgLow24h * (1 - o.belowAvgPct)) {
       flags.push({ code: "entry-below-avg", msg: "Instasell is >" + Math.round(o.belowAvgPct * 100) + "% below its 24h average — likely an isolated low sale, not a real buy price" });
