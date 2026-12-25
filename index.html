@@ -253,16 +253,19 @@
   .acttable th.l{text-align:left}
   .acttable td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
   .acttable td.l{text-align:left}
-  .acttable .name{display:flex;align-items:center;gap:7px}
-  .acttable .name a{cursor:pointer;font-weight:600}
+  .acttable .name{white-space:nowrap;vertical-align:middle}
+  .acttable .name img{vertical-align:middle;margin-right:7px}
+  .acttable .name a{cursor:pointer;font-weight:600;vertical-align:middle}
   .acttable .alchrow:hover{background:var(--rowHover);cursor:pointer}
   .bestcount{max-width:1340px;margin:10px auto 0;padding:0 22px;color:var(--muted);font-size:12px}
   #bestTable th{font-size:10.5px}
   .bestrow td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
   .bestrow:hover{background:var(--rowHover)}
-  .bestrow .name{display:flex;align-items:center;gap:8px}
-  .bestrow .name img{width:22px;height:22px;object-fit:contain}
-  .bestrow .name a{cursor:pointer;font-weight:600}
+  /* keep the name cell a real table-cell (NOT display:flex, which breaks row
+     height + divider-line alignment); align the icon + name inline instead */
+  .bestrow .name{white-space:nowrap;vertical-align:middle}
+  .bestrow .name img{width:22px;height:22px;object-fit:contain;vertical-align:middle;margin-right:8px}
+  .bestrow .name a{cursor:pointer;font-weight:600;vertical-align:middle}
   .v1h{color:var(--muted);font-size:10px;margin-left:6px}
   /* Best Flips is a dense 15-column table — drop secondary columns as the window
      narrows so the essential flip data stays visible without horizontal scrolling,
@@ -276,7 +279,7 @@
     #bestTable th:nth-child(6),#bestTable td:nth-child(6),   /* Capital */
     #bestTable th:nth-child(10),#bestTable td:nth-child(10), /* Est. fill */
     #bestTable th:nth-child(12),#bestTable td:nth-child(12){display:none} /* Volume */
-    .bestrow .name a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}
+    .bestrow .name a{display:inline-block;vertical-align:middle;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}
   }
   @media(max-width:960px){
     #bestTable th:nth-child(13),#bestTable td:nth-child(13), /* Liquidity */
