@@ -3514,7 +3514,22 @@ function freshCls(a){return a>3600?"stale":(a>900?"aging":"");}
 
 async function openDetail(id){
   DET={id,series:{},range:"1M"};
-  const m=MAP[id]||{}; const p=LATEST[id]||{}; const it=items.find(x=>x.id===id)||{};
+  const m=MAP[id]||{}; const p=LATEST[id]||{};
+  // the item may not be in the filtered live list (dropped by validation, or
+  // reached from a MAP-id list) — reconstruct a safe record so the page never crashes
+  let it=items.find(x=>x.id===id);
+  if(!it){
+    const high=(p.high!=null)?p.high:null, low=(p.low!=null)?p.low:null;
+    const gross=(high!=null&&low!=null)?high-low:0;
+    const tax=(high!=null)?RSCalc.geTax(high):0;
+    const profit=(high!=null&&low!=null)?gross-tax:0;
+    const roi=(low>0)?profit/low*100:0;
+    const limit=m.limit||0, volume=VOLUMES[id]!=null?VOLUMES[id]:0;
+    it={id:+id,name:m.name||("Item "+id),icon:m.icon||(m.name||"")+".png",members:!!m.members,
+        high,low,gross,tax,profit,roi,volume,limit,potential:profit*limit,
+        highalch:m.highalch||0,alchProfit:(m.highalch||0)-(low||0),
+        liquidity:limit>0?volume/limit:0,change24h:null,last:Math.max(p.highTime||0,p.lowTime||0)};
+  }
   const conf=confidence(it,p);
   const name=m.name||("Item "+id);
   const rel=relatedItems(id);
