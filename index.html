@@ -452,6 +452,28 @@
   #tradeTable .tacts .del{font-size:14px;padding:0 3px}
   /* give the Actions column room so the full button set stays on one clean line */
   #tradeTable th:last-child,#tradeTable td:last-child{width:1%;white-space:nowrap}
+  /* the trade table must fit the container with no horizontal scrollbar */
+  #tradeTable{min-width:0}
+  #tradeTable th,#tradeTable td{padding-left:6px;padding-right:6px}
+  #tradeTable .histcount{margin-left:3px;font-size:10px}
+  /* on narrower screens drop the two derivable columns (Invested = buy×qty,
+     Remaining = qty−sold) so the table never needs a horizontal scrollbar */
+  @media(max-width:1240px){
+    #tradeTable th:nth-child(5),#tradeTable td:nth-child(5){display:none}
+    #tradeTable .tname{min-width:0}
+    #tradeTable .tn-name{display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+  }
+  @media(max-width:1060px){
+    #tradeTable th:nth-child(3),#tradeTable td:nth-child(3),  /* Remaining */
+    #tradeTable th:nth-child(7),#tradeTable td:nth-child(7){display:none} /* Sold (in the sales-history dropdown) */
+    #tradeTable .tn-name{max-width:110px}
+    #tradeTable .histcount{display:none}
+  }
+  /* last-resort on very narrow screens: let the action buttons wrap to a second
+     line rather than ever forcing a horizontal scrollbar (normal widths stay one line) */
+  @media(max-width:1100px){
+    #tradeTable .tacts{flex-wrap:wrap;white-space:normal;row-gap:5px;justify-content:flex-end}
+  }
   .sellrow td{background:var(--rowAlt);padding:0!important}
   .sellbox{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;padding:12px 16px}
   .sellbox label{display:flex;flex-direction:column;gap:3px;font-size:9.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:600}
@@ -1859,7 +1881,7 @@ function sellPreview(buy,qty,id){
       <div class="mprev-sub">${perItem>=0?'+':''}${gp(perItem)} per item · ${roi>=0?'+':''}${roi.toFixed(1)}% · after ${gp(taxEach)} tax/ea on ${gp(qty)} units</div>`;
   };
 }
-const STATUS_LABEL={buying:"Buying",bought:"Bought",selling:"Selling · waiting",partial:"Partially sold",sold:"Sold · closed"};
+const STATUS_LABEL={buying:"Buying",bought:"Bought",selling:"Selling",partial:"Partial",sold:"Sold"};
 const tradeSellOpen=new Set();
 
 document.getElementById("tradeform").addEventListener("submit",e=>{
@@ -1923,24 +1945,24 @@ function simpleRow(t,c,live,hasHist,exp){
 // DETAILED mode: full live-offer lifecycle.
 function fullRow(t,c,live,hasHist,exp){
   const statusCls=t.status==="sold"?"st-sold":t.status==="partial"?"st-partial":t.status==="selling"?"st-selling":t.status==="bought"?"st-bought":"st-buying";
-  const soldStr=c.soldQty>0?`${gp(c.soldQty)}/${gp(t.qty)}`:'—';
-  const profitStr=c.soldQty>0?`<b class="${c.realized>=0?'pos':'neg'}">${c.realized>=0?'+':''}${abbr(c.realized)}</b> <span class="mut">(${c.roi>=0?'+':''}${c.roi.toFixed(1)}%)</span><div class="profsub">bought ${gp(t.buy)} · sold ${gp(Math.round(c.avgSell))}</div>`:'<span class="mut">—</span>';
+  const soldStr=c.soldQty>0?`<span title="${gp(c.soldQty)}/${gp(t.qty)} sold">${abbr(c.soldQty)}/${abbr(t.qty)}</span>`:'—';
+  const profitStr=c.soldQty>0?`<b class="${c.realized>=0?'pos':'neg'}">${c.realized>=0?'+':''}${abbr(c.realized)}</b> <span class="mut">(${c.roi>=0?'+':''}${c.roi.toFixed(1)}%)</span><div class="profsub" title="bought ${gp(t.buy)} · sold ${gp(Math.round(c.avgSell))}">${abbr(t.buy)}→${abbr(Math.round(c.avgSell))}</div>`:'<span class="mut">—</span>';
   let actions="";
   if(t.status==="buying")actions=`<button class="btn2 tbtn" data-act="bought" data-id="${t.id}">✓ Mark bought</button>`;
-  else if(t.status==="bought")actions=`<button class="btn2 tbtn" data-act="sell" data-id="${t.id}">Sell</button><button class="btn tbtn" data-act="fill" data-id="${t.id}">＋ Record fill</button>`;
+  else if(t.status==="bought")actions=`<button class="btn2 tbtn" data-act="sell" data-id="${t.id}">Sell</button><button class="btn tbtn" data-act="fill" data-id="${t.id}" title="Record a fill — log a batch you sold">＋ Fill</button>`;
   else if(t.status==="selling"||t.status==="partial"){
-    actions=`<button class="btn tbtn" data-act="fill" data-id="${t.id}">＋ Record fill</button><button class="btn2 tbtn" data-act="reprice" data-id="${t.id}">Reprice</button>`;
+    actions=`<button class="btn tbtn" data-act="fill" data-id="${t.id}" title="Record a fill — log a batch you sold">＋ Fill</button><button class="btn2 tbtn" data-act="reprice" data-id="${t.id}">Reprice</button>`;
   }
-  if(t.status==="bought"||t.status==="selling"||t.status==="partial")actions+=`<button class="btn2 tbtn" data-act="sold" data-id="${t.id}">✓ Mark sold</button>`;
+  if(t.status==="bought"||t.status==="selling"||t.status==="partial")actions+=`<button class="btn2 tbtn" data-act="sold" data-id="${t.id}" title="Mark fully sold — close the trade">✓ Sold</button>`;
   actions+=`<button class="del" data-act="edit" data-id="${t.id}" title="Edit trade">⋯</button><button class="del" data-act="del" data-id="${t.id}" title="Delete trade">✕</button>`;
   const soldCls=(c.soldQty>=t.qty&&t.qty>0)?'pos':(c.soldQty>0?'t-part':'mut');
   const open=t.status!=="sold";
   const listing=((t.status==="selling"||t.status==="partial")&&c.remaining>0&&t.sellPrice)?`<div class="listline">listing <b>${gp(c.remaining)}</b> @ <b class="t-part">${gp(t.sellPrice)}</b> gp</div>`:'';
   let row=`<tr class="${hasHist?'trow-click':''}" ${hasHist?`data-texp="${t.id}"`:''}>
     <td class="l"><div class="tname">${hasHist?`<span class="tchev ${exp?'open':''}">▸</span>`:''}<img class="t-ic" src="${IMG((live&&live.icon)||t.icon||t.item+'.png')}" onerror="this.style.visibility='hidden'" alt=""><span class="tn-name" style="color:${nameColor(t.item)}">${t.item}</span>${hasHist?`<span class="histcount">${t.sells.length} sale${t.sells.length>1?'s':''}</span>`:''}</div></td>
-    <td class="mono">${gp(t.qty)}</td>
-    <td class="mono ${!open?'mut':(c.soldQty>0?'t-part':'')}">${open?gp(c.remaining):'—'}</td>
-    <td class="mono price">${gp(t.buy)}</td>
+    <td class="mono" title="${gp(t.qty)}">${abbr(t.qty)}</td>
+    <td class="mono ${!open?'mut':(c.soldQty>0?'t-part':'')}" title="${open?gp(c.remaining):''}">${open?abbr(c.remaining):'—'}</td>
+    <td class="mono price" title="${gp(t.buy)} gp">${abbr(t.buy)}</td>
     <td class="mono" style="color:var(--gold)">${abbr(c.invested)}</td>
     <td class="l"><span class="stbadge ${statusCls}">${STATUS_LABEL[t.status]}</span>${listing}</td>
     <td class="mono ${soldCls}">${soldStr}</td>
