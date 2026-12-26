@@ -253,7 +253,7 @@
   .acttable th.l{text-align:left}
   .acttable td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
   .acttable td.l{text-align:left}
-  .acttable .name{white-space:nowrap;vertical-align:middle}
+  .acttable .name{display:table-cell;white-space:nowrap;vertical-align:middle}
   .acttable .name img{vertical-align:middle;margin-right:7px}
   .acttable .name a{cursor:pointer;font-weight:600;vertical-align:middle}
   .acttable .alchrow:hover{background:var(--rowHover);cursor:pointer}
@@ -263,7 +263,7 @@
   .bestrow:hover{background:var(--rowHover)}
   /* keep the name cell a real table-cell (NOT display:flex, which breaks row
      height + divider-line alignment); align the icon + name inline instead */
-  .bestrow .name{white-space:nowrap;vertical-align:middle}
+  .bestrow .name{display:table-cell;white-space:nowrap;vertical-align:middle}
   .bestrow .name img{width:22px;height:22px;object-fit:contain;vertical-align:middle;margin-right:8px}
   .bestrow .name a{cursor:pointer;font-weight:600;vertical-align:middle}
   .v1h{color:var(--muted);font-size:10px;margin-left:6px}
