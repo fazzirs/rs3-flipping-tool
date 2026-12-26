@@ -447,8 +447,11 @@
   .st-selling{color:#d8a24a;background:rgba(216,162,74,.12);border-color:rgba(216,162,74,.3)}
   .st-partial{color:#c9a0e0;background:rgba(179,136,224,.12);border-color:rgba(179,136,224,.3)}
   .st-sold{color:var(--green);background:rgba(54,213,118,.12);border-color:var(--greenLine)}
-  .tacts{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
-  .tbtn{padding:5px 10px;font-size:12px}
+  .tacts{display:flex;gap:5px;align-items:center;flex-wrap:nowrap;white-space:nowrap}
+  .tbtn{padding:4px 9px;font-size:11.5px;white-space:nowrap}
+  #tradeTable .tacts .del{font-size:14px;padding:0 3px}
+  /* give the Actions column room so the full button set stays on one clean line */
+  #tradeTable th:last-child,#tradeTable td:last-child{width:1%;white-space:nowrap}
   .sellrow td{background:var(--rowAlt);padding:0!important}
   .sellbox{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;padding:12px 16px}
   .sellbox label{display:flex;flex-direction:column;gap:3px;font-size:9.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:600}
@@ -1924,7 +1927,7 @@ function fullRow(t,c,live,hasHist,exp){
   const profitStr=c.soldQty>0?`<b class="${c.realized>=0?'pos':'neg'}">${c.realized>=0?'+':''}${abbr(c.realized)}</b> <span class="mut">(${c.roi>=0?'+':''}${c.roi.toFixed(1)}%)</span><div class="profsub">bought ${gp(t.buy)} · sold ${gp(Math.round(c.avgSell))}</div>`:'<span class="mut">—</span>';
   let actions="";
   if(t.status==="buying")actions=`<button class="btn2 tbtn" data-act="bought" data-id="${t.id}">✓ Mark bought</button>`;
-  else if(t.status==="bought")actions=`<button class="btn2 tbtn" data-act="sell" data-id="${t.id}">Sell</button>`;
+  else if(t.status==="bought")actions=`<button class="btn2 tbtn" data-act="sell" data-id="${t.id}">Sell</button><button class="btn tbtn" data-act="fill" data-id="${t.id}">＋ Record fill</button>`;
   else if(t.status==="selling"||t.status==="partial"){
     actions=`<button class="btn tbtn" data-act="fill" data-id="${t.id}">＋ Record fill</button><button class="btn2 tbtn" data-act="reprice" data-id="${t.id}">Reprice</button>`;
   }
@@ -2033,13 +2036,16 @@ document.getElementById("tradeRows").addEventListener("click",async e=>{
     if(!v||!(+v.price>0))return; t.sellPrice=+v.price;
   }
   else if(act==="fill"){
-    const c=tradeCalc(t), price=t.sellPrice||(live?live.high:0);
-    const fillPrev=v=>{const q=Math.min(+v.qty||0,c.remaining);if(q<=0||price<=0)return `<span class="mut">Enter a quantity to see profit.</span>`;const taxEach=sellTax(price,t.id),perItem=(price-taxEach)-t.buy,total=perItem*q,win=total>=0;return `<div class="mprev-main">Selling <b>${gp(q)}</b> at <b>${gp(price)}</b> gp → <b class="${win?'pos':'neg'}">${win?'+':''}${gp(total)} gp ${win?'profit':'loss'}</b></div><div class="mprev-sub">${perItem>=0?'+':''}${gp(perItem)} per item after tax</div>`;};
+    const c=tradeCalc(t), defPrice=t.sellPrice||(live?live.high:0);
+    // price is editable so a fill can be recorded straight from a 'Bought' trade
+    // (no prior listing) at the price you actually sold each batch for
+    const fillPrev=v=>{const q=Math.min(+v.qty||0,c.remaining),pr=+v.price||defPrice;if(q<=0||pr<=0)return `<span class="mut">Enter a quantity and price to see profit.</span>`;const taxEach=sellTax(pr,t.id),perItem=(pr-taxEach)-t.buy,total=perItem*q,win=total>=0;return `<div class="mprev-main">Selling <b>${gp(q)}</b> at <b>${gp(pr)}</b> gp → <b class="${win?'pos':'neg'}">${win?'+':''}${gp(total)} gp ${win?'profit':'loss'}</b></div><div class="mprev-sub">${perItem>=0?'+':''}${gp(perItem)} per item after tax</div>`;};
     const v=await openModal("Record a fill — "+t.item,[
-      {key:"qty",label:`Quantity sold (of ${gp(c.remaining)}) at ${gp(price)} gp each`,value:c.remaining,type:"number",min:1},
+      {key:"qty",label:`Quantity sold (of ${gp(c.remaining)})`,value:c.remaining,type:"number",min:1},
+      {key:"price",label:"Sold price each (gp)",value:defPrice||"",type:"number",min:1},
       {key:"next",label:"New price for whatever's left (optional)",value:t.sellPrice,type:"number",min:1}
     ],null,fillPrev);
-    if(!v)return; const q=Math.min(+v.qty||0,c.remaining); if(q<=0||price<=0)return;
+    if(!v)return; const q=Math.min(+v.qty||0,c.remaining), price=+v.price||defPrice; if(q<=0||price<=0)return;
     t.sells.push({qty:q,price}); t.status="partial";
     if(tradeCalc(t).remaining>0&&+v.next>0)t.sellPrice=+v.next;
   }
