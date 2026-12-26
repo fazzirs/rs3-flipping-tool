@@ -222,6 +222,10 @@
   .ss-basket{margin-top:8px;color:var(--soft);font-size:12px;line-height:1.5}
   .anomrow{opacity:.7}
   .anomrow .warnflag{color:#e68a3c}
+  /* detail-page confidence breakdown */
+  .dconfwrap{margin:16px 22px 0;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+  .dconf-note{text-transform:none;letter-spacing:0;font-weight:400;color:var(--muted);font-size:11px;margin-left:8px}
+  .dconfgrid{margin-top:8px}
   /* ---- interactive (Lightweight Charts) detail chart ---- */
   .advhost{padding:14px 16px 16px}
   .advbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
@@ -1290,7 +1294,7 @@ function build(){
     if(!v.usable){dropped++;continue;}
     const high=v.high,low=v.low;
     const gross=high-low;
-    const tax=RSCalc.geTax(high);          // verified RS3 rule (2% >=50gp, uncapped)
+    const tax=RSCalc.geTax(high,{exempt:RSCalc.isTaxExempt(+id)});  // verified RS3 rule (2% >=50gp, uncapped; bonds exempt)
     const profit=gross-tax;
     const roi=low>0?profit/low*100:0;
     const limit=m.limit||0;
@@ -1377,12 +1381,18 @@ function render(){
   const stack=stackSel==="any"?Infinity:+stackSel;
   const fillH=fillSel==="any"?null:+fillSel;
   const scenario=(stack!==Infinity)||(fillH!=null);
+  // conservative market-participation estimate: you don't get ALL the volume in a
+  // window — other flippers compete. We assume a configurable share of the QUIETER
+  // side's volume (not the full daily figure). Default 0.5; set SETTINGS.participation.
+  const PART=(SETTINGS&&+SETTINGS.participation>0)?+SETTINGS.participation:0.5;
   function scenCalc(it){
-    const limCap=it.limit>0?it.limit:Infinity;                       // GE buy limit per 4h
-    const budCap=(stack!==Infinity&&it.low>0)?Math.floor(stack/it.low):Infinity; // what your stack affords
-    const timeCap=(fillH!=null)?Math.floor((it.volume||0)*fillH/24):Infinity;    // how many realistically fill in the window
-    const qty=Math.min(limCap,budCap,timeCap);
-    it._fillQty=isFinite(qty)?qty:0;
+    const windowMin=(fillH!=null)?fillH*60:1440;
+    let sv=RSCalc.sideVolumesForWindow(SHORT5[it.id]||null,SHORT1H[it.id]||null,windowMin,SHORT24H[it.id]||null);
+    // fallback when an item has no recent two-sided data: scale daily volume to the
+    // window (coarser — clearly just an estimate) so participation still applies
+    if(!sv){sv={quieter:(it.volume||0)*(windowMin/1440)};}
+    const pq=RSCalc.practicalQuantity({entryPrice:it.low,buyLimit:it.limit,capitalPerOffer:(stack!==Infinity?stack:0),sideVols:sv,liquidityFactor:PART});
+    it._fillQty=pq.qty; it._scenBound=pq.boundBy;
     it._scenPot=it._fillQty>0?it.profit*it._fillQty:0;
   }
 
@@ -1432,7 +1442,8 @@ function render(){
   const maxProfit=Math.max(1,...top.map(t=>Math.abs(t.profit)||0));
   // relabel the Potential column when a stack/fill scenario is active
   const potHead=document.querySelector("#geTable th.c-potential");
-  if(potHead)potHead.childNodes[0].nodeValue=scenario?"Realized profit ":"Potential profit ";
+  if(potHead){potHead.childNodes[0].nodeValue=scenario?"Est. profit ":"Potential profit ";
+    potHead.title=scenario?"ESTIMATE: profit × realistic fillable quantity (buy limit, your stack, and ~"+Math.round(((SETTINGS&&+SETTINGS.participation>0)?+SETTINGS.participation:0.5)*100)+"% of the quieter side's volume in the fill window). Not a guarantee.":"Profit × buy limit: max profit per 4h limit";}
 
   document.getElementById("rows").innerHTML=top.map((it,i)=>{
     const potVal=potOf(it);
@@ -1824,11 +1835,12 @@ document.getElementById("bookDel").addEventListener("click",()=>{
   if(!confirm('Delete portfolio "'+BOOKS.current+'" and all its trades?'))return;
   delete BOOKS.data[BOOKS.current]; BOOKS.current=Object.keys(BOOKS.data)[0]; TRADES=BOOKS.data[BOOKS.current]; migrateTrades(TRADES); saveTrades(); renderTrades();
 });
-const sellTax=p=>p>=50?Math.floor(p*0.02):0;
+// routes through the verified engine so the <50gp rule AND bond exemption apply (id optional)
+const sellTax=(p,id)=>RSCalc.geTax(p,{exempt:id!=null&&RSCalc.isTaxExempt(id)});
 function tradeCalc(t){
   const invested=t.buy*t.qty;
   let soldQty=0,revenue=0,taxTot=0,gross=0;
-  (t.sells||[]).forEach(s=>{soldQty+=s.qty;taxTot+=sellTax(s.price)*s.qty;revenue+=(s.price-sellTax(s.price))*s.qty;gross+=s.price*s.qty;});
+  (t.sells||[]).forEach(s=>{const tx=sellTax(s.price,t.id);soldQty+=s.qty;taxTot+=tx*s.qty;revenue+=(s.price-tx)*s.qty;gross+=s.price*s.qty;});
   const remaining=t.qty-soldQty;
   const costOfSold=t.buy*soldQty;
   const realized=revenue-costOfSold;
@@ -1838,11 +1850,11 @@ function tradeCalc(t){
 }
 // live profit/loss preview for the sell modals: given your buy price and a quantity,
 // returns a fn(vals) the modal calls as you type the sell price.
-function sellPreview(buy,qty){
+function sellPreview(buy,qty,id){
   return v=>{
     const p=+v.price||0;
     if(p<=0)return `<span class="mut">Enter a price to see your profit or loss.</span>`;
-    const taxEach=sellTax(p), perItem=(p-taxEach)-buy, total=perItem*qty, roi=buy>0?perItem/buy*100:0, win=total>=0;
+    const taxEach=sellTax(p,id), perItem=(p-taxEach)-buy, total=perItem*qty, roi=buy>0?perItem/buy*100:0, win=total>=0;
     return `<div class="mprev-main">If sold at <b>${gp(p)}</b> gp each → <b class="${win?'pos':'neg'}">${win?'+':''}${gp(total)} gp ${win?'profit':'loss'}</b></div>
       <div class="mprev-sub">${perItem>=0?'+':''}${gp(perItem)} per item · ${roi>=0?'+':''}${roi.toFixed(1)}% · after ${gp(taxEach)} tax/ea on ${gp(qty)} units</div>`;
   };
@@ -1883,7 +1895,7 @@ let tradeExpanded=new Set();
 let TRADE_MODE=localStorage.getItem("rs3flip_trademode")||"simple";
 function histRowHtml(t,colspan){
   const hist=t.sells.map((s,si)=>{
-    const taxEach=sellTax(s.price), prof=(s.price-taxEach)*s.qty - t.buy*s.qty;
+    const taxEach=sellTax(s.price,t.id), prof=(s.price-taxEach)*s.qty - t.buy*s.qty;
     return `<div class="histline">
       <div class="hl-main"><span class="hl-n">${si+1}</span><span class="mut">Sold</span> <b class="hl-qty">${gp(s.qty)}</b> <span class="mut">@</span> <b class="hl-price">${gp(s.price)}</b><span class="hl-gp">gp</span> <span class="hl-tax">−${abbr(taxEach*s.qty)} tax</span></div>
       <div class="hl-end"><span class="histp ${prof>=0?'pos':'neg'}">${prof>=0?'+':''}${abbr(prof)}</span><button class="histbtn" data-act="editsell" data-id="${t.id}" data-si="${si}" title="Edit this sale">✎</button><button class="histbtn" data-act="delsell" data-id="${t.id}" data-si="${si}" title="Remove this sale">✕</button></div>
@@ -2015,17 +2027,17 @@ document.getElementById("tradeRows").addEventListener("click",async e=>{
   else if(act==="bought"){t.status="bought";}
   else if(act==="sell"){
     const c=tradeCalc(t);
-    const v=await openModal("Sell "+t.item,[{key:"price",label:"List price each (gp)",value:live?live.high:(t.sellPrice||""),type:"number",min:1}],`Listing ${gp(c.remaining)} for sale.`,sellPreview(t.buy,c.remaining));
+    const v=await openModal("Sell "+t.item,[{key:"price",label:"List price each (gp)",value:live?live.high:(t.sellPrice||""),type:"number",min:1}],`Listing ${gp(c.remaining)} for sale.`,sellPreview(t.buy,c.remaining,t.id));
     if(!v||!(+v.price>0))return; t.sellPrice=+v.price; t.status="selling";
   }
   else if(act==="reprice"){
     const c=tradeCalc(t);
-    const v=await openModal("Reprice "+t.item,[{key:"price",label:"New sell price each (gp)",value:t.sellPrice||(live?live.high:""),type:"number",min:1}],`Remaining ${gp(c.remaining)}.`,sellPreview(t.buy,c.remaining));
+    const v=await openModal("Reprice "+t.item,[{key:"price",label:"New sell price each (gp)",value:t.sellPrice||(live?live.high:""),type:"number",min:1}],`Remaining ${gp(c.remaining)}.`,sellPreview(t.buy,c.remaining,t.id));
     if(!v||!(+v.price>0))return; t.sellPrice=+v.price;
   }
   else if(act==="fill"){
     const c=tradeCalc(t), price=t.sellPrice||(live?live.high:0);
-    const fillPrev=v=>{const q=Math.min(+v.qty||0,c.remaining);if(q<=0||price<=0)return `<span class="mut">Enter a quantity to see profit.</span>`;const taxEach=sellTax(price),perItem=(price-taxEach)-t.buy,total=perItem*q,win=total>=0;return `<div class="mprev-main">Selling <b>${gp(q)}</b> at <b>${gp(price)}</b> gp → <b class="${win?'pos':'neg'}">${win?'+':''}${gp(total)} gp ${win?'profit':'loss'}</b></div><div class="mprev-sub">${perItem>=0?'+':''}${gp(perItem)} per item after tax</div>`;};
+    const fillPrev=v=>{const q=Math.min(+v.qty||0,c.remaining);if(q<=0||price<=0)return `<span class="mut">Enter a quantity to see profit.</span>`;const taxEach=sellTax(price,t.id),perItem=(price-taxEach)-t.buy,total=perItem*q,win=total>=0;return `<div class="mprev-main">Selling <b>${gp(q)}</b> at <b>${gp(price)}</b> gp → <b class="${win?'pos':'neg'}">${win?'+':''}${gp(total)} gp ${win?'profit':'loss'}</b></div><div class="mprev-sub">${perItem>=0?'+':''}${gp(perItem)} per item after tax</div>`;};
     const v=await openModal("Record a fill — "+t.item,[
       {key:"qty",label:`Quantity sold (of ${gp(c.remaining)}) at ${gp(price)} gp each`,value:c.remaining,type:"number",min:1},
       {key:"next",label:"New price for whatever's left (optional)",value:t.sellPrice,type:"number",min:1}
@@ -2040,7 +2052,7 @@ document.getElementById("tradeRows").addEventListener("click",async e=>{
       const price=t.sellPrice||(live?live.high:0);
       const v=await openModal("Mark sold — "+t.item,[
         {key:"price",label:`Sell price each for the remaining ${gp(c.remaining)}`,value:price||"",type:"number",min:1}
-      ],`Records the final sale and closes the trade. Profit is after the 2% tax.`,sellPreview(t.buy,c.remaining));
+      ],`Records the final sale and closes the trade. Profit is after the 2% tax.`,sellPreview(t.buy,c.remaining,t.id));
       if(!v||!(+v.price>0))return;
       t.sells.push({qty:c.remaining,price:+v.price});
     }
@@ -3380,30 +3392,11 @@ itemView.addEventListener("click",e=>{const r=e.target.closest(".rcard");if(r)op
 
 function statCell(k,v,cls,icon){return `<div class="stat"><div class="k">${icon?`<img class="static" src="${icon}" onerror="this.style.display='none'" alt=""> `:""}${k}</div><div class="v ${cls||''}">${v}</div></div>`;}
 
-let DET={id:null,series:{},range:"1M"};
-// each range maps to a RS3 timeseries "lookback" window (6h/24h/7d/30d/6m/1y)
-const RANGE_CFG={
-  "1W":{lookback:"7d"},
-  "1M":{lookback:"30d"},
-  "6M":{lookback:"6m"},
-  "1Y":{lookback:"1y"},
-  "All":{lookback:"1y"}
-};
-
-async function fetchSeries(id,lookback){
-  if(DET.series[lookback])return DET.series[lookback];
-  const r=await getJSON(tsURL(id,lookback));
-  const arr=Array.isArray(r)?r:(r.data||[]);
-  const pts=arr
-    .filter(d=>d.avgHighPrice!=null||d.avgLowPrice!=null)
-    .map(d=>({t:d.timestamp*1000,high:d.avgHighPrice,low:d.avgLowPrice,bvol:d.highPriceVolume||0,svol:d.lowPriceVolume||0,vol:(d.highPriceVolume||0)+(d.lowPriceVolume||0)}));
-  DET.series[lookback]=pts;
-  return pts;
-}
-function seriesForRange(range){
-  const cfg=RANGE_CFG[range]||RANGE_CFG["1M"];
-  return DET.series[cfg.lookback]||[];
-}
+/* The old inline SVG chart (DET/RANGE_CFG/fetchSeries/seriesForRange/buildChart/
+   wireChart/setRange) was removed — it was superseded by AdvChart (chartadv.js),
+   which provides max-history navigation back to 2008 and a native, direction-
+   independent crosshair. smoothPath + pressureHtml are kept (still used by the
+   market-index graph and the detail pressure bar). */
 
 // smooth (Catmull-Rom → cubic bezier) so the line curves like rs3.exchange
 function smoothPath(pts){
@@ -3418,53 +3411,6 @@ function smoothPath(pts){
   }
   return d;
 }
-function buildChart(points,range){
-  if(!points||points.length<2)return `<div class="ctitle">No price history available for this item.</div>`;
-  // viewBox scaled uniformly (no preserveAspectRatio=none) so nothing stretches
-  const W=1100,H=330,padL=68,padR=60,padT=20,padB=44,volH=52;
-  const highs=points.map(p=>p.high).filter(v=>v!=null);
-  const lows=points.map(p=>p.low).filter(v=>v!=null);
-  const vals=highs.concat(lows);
-  const pMin=Math.min(...vals),pMax=Math.max(...vals),vMax=Math.max(1,...points.map(p=>p.vol||0));
-  const t0=points[0].t,t1=points[points.length-1].t;
-  const X=t=>padL+((t-t0)/(t1-t0||1))*(W-padL-padR);
-  const Y=p=>{const r=(p-pMin)/((pMax-pMin)||1);return padT+(1-r)*(H-padT-padB-volH);};
-  // carry-forward fill so each line is continuous even if an interval had no high/low trades
-  const fill=k=>{let last=null;return points.map(p=>{if(p[k]!=null)last=p[k];return last;}).map((v,i)=>v==null?null:{x:X(points[i].t),y:Y(v)}).filter(Boolean);};
-  const buyXY=fill("high"),sellXY=fill("low");
-  const buyLine=smoothPath(buyXY),sellLine=smoothPath(sellXY);
-  const bw=Math.max(1,(W-padL-padR)/points.length*0.6);
-  const bars=points.map(p=>{const h=(p.vol||0)/vMax*volH;return `<rect class="cvol" x="${(X(p.t)-bw/2).toFixed(1)}" y="${(H-padB-h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}"/>`;}).join("");
-  const fmtD=ms=>{const d=new Date(ms);return (d.getMonth()+1)+"/"+d.getDate();};
-  const yvals=[pMax,pMin+(pMax-pMin)*2/3,pMin+(pMax-pMin)/3,pMin];
-  const yTicks=yvals.map(v=>{const y=Y(v).toFixed(1),lab=abbr(Math.round(v));
-    return `<line class="cx" x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}"/><text class="clab" x="${padL-9}" y="${(+y+3).toFixed(1)}" text-anchor="end">${lab}</text><text class="clab" x="${W-padR+9}" y="${(+y+3).toFixed(1)}" text-anchor="start">${lab}</text>`;}).join("");
-  const n=points.length;
-  const xi=[0,Math.floor(n/4),Math.floor(n/2),Math.floor(3*n/4),n-1];
-  const xTicks=xi.map(i=>{const p=points[i];return `<text class="clab" x="${X(p.t).toFixed(1)}" y="${H-padB+26}" text-anchor="middle">${fmtD(p.t)}</text>`;}).join("");
-  const btns=Object.keys(RANGE_CFG).map(r=>`<button class="rbtn ${r===range?'on':''}" onclick="setRange('${r}')">${r}</button>`).join("");
-  DET.pts=points;
-  DET.geo={W,H,padL,padR,padT,padB,volH,t0,t1,pMin,pMax};
-  const dot=(xy,cls)=>xy.length?`<circle class="${cls}" cx="${xy[xy.length-1].x.toFixed(1)}" cy="${xy[xy.length-1].y.toFixed(1)}" r="3.5"/>`:"";
-  return `<div class="ctitle">
-      <div class="ranges">${btns}</div>
-      <span class="clegend"><i class="lg-buy"></i>Instabuy <i class="lg-sell"></i>Instasell · volume · hover for details</span>
-    </div>
-    <div class="chartbox">
-    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">
-      ${yTicks}${bars}
-      <path class="cl-sell" d="${sellLine}"/>
-      <path class="cl-buy" d="${buyLine}"/>
-      <line class="chair" x1="0" y1="${padT}" x2="0" y2="${H-padB}" style="display:none"/>
-      ${dot(sellXY,"cdot-sell")}${dot(buyXY,"cdot-buy")}
-      <circle class="chairdot buy" r="4" style="display:none"/>
-      <circle class="chairdot sell" r="4" style="display:none"/>
-      ${xTicks}
-      <text class="clab" x="${W-padR}" y="${H-padB-volH-5}" text-anchor="end">vol</text>
-    </svg>
-    <div class="chartip" style="display:none"></div>
-    </div>`;
-}
 // buy/sell pressure: instabuy trade volume vs instasell trade volume over the shown window
 function pressureHtml(pts){
   let b=0,s=0; (pts||[]).forEach(p=>{b+=p.bvol||0;s+=p.svol||0;});
@@ -3475,48 +3421,6 @@ function pressureHtml(pts){
     <div class="pressbar"><div class="pb-buy" style="width:${bp}%">${bp>=12?bp+"%":""}</div><div class="pb-sell" style="width:${sp}%">${sp>=12?sp+"%":""}</div></div>
     <div class="presslegend"><span><i class="pl-buy"></i>Instabuys ${abbr(b)}</span><span><i class="pl-sell"></i>Instasells ${abbr(s)}</span></div>`;
 }
-function fillPressure(){const el=document.getElementById("pressurebox");if(el)el.innerHTML=pressureHtml(seriesForRange(DET.range));}
-function chartGeoX(t){const g=DET.geo;return g.padL+((t-g.t0)/(g.t1-g.t0||1))*(g.W-g.padL-g.padR);}
-function chartGeoY(p){const g=DET.geo,r=(p-g.pMin)/((g.pMax-g.pMin)||1);return g.padT+(1-r)*(g.H-g.padT-g.padB-g.volH);}
-function wireChart(){
-  const box=document.querySelector("#chartwrap .chartbox"); if(!box||!DET.pts||!DET.geo)return;
-  const chair=box.querySelector(".chair"),dBuy=box.querySelector(".chairdot.buy"),dSell=box.querySelector(".chairdot.sell"),tip=box.querySelector(".chartip"),g=DET.geo,pts=DET.pts;
-  let lastHigh=null,lastLow=null;
-  function move(e){
-    const r=box.getBoundingClientRect();
-    const vx=(e.clientX-r.left)/r.width*g.W;
-    let best=0,bd=1e9;
-    for(let i=0;i<pts.length;i++){const d=Math.abs(chartGeoX(pts[i].t)-vx);if(d<bd){bd=d;best=i;}}
-    const p=pts[best],X=chartGeoX(p.t);
-    const hv=p.high!=null?p.high:lastHigh, lv=p.low!=null?p.low:lastLow;
-    if(p.high!=null)lastHigh=p.high; if(p.low!=null)lastLow=p.low;
-    chair.setAttribute("x1",X);chair.setAttribute("x2",X);chair.style.display="";
-    if(hv!=null){dBuy.setAttribute("cx",X);dBuy.setAttribute("cy",chartGeoY(hv));dBuy.style.display="";}else dBuy.style.display="none";
-    if(lv!=null){dSell.setAttribute("cx",X);dSell.setAttribute("cy",chartGeoY(lv));dSell.style.display="";}else dSell.style.display="none";
-    const d=new Date(p.t);
-    tip.innerHTML=`<div class="tdate">${d.toLocaleDateString(undefined,{year:'numeric',month:'short',day:'numeric'})}</div>`+
-      `<div class="trow"><span class="tbuy">Instabuy</span><b>${hv!=null?gp(hv):'—'}</b></div>`+
-      `<div class="trow"><span class="tsell">Instasell</span><b>${lv!=null?gp(lv):'—'}</b></div>`+
-      `<div class="trow"><span>Volume</span><b>${p.vol!=null?gp(p.vol):'—'}</b></div>`;
-    tip.style.display="";
-    const pxX=X/g.W*r.width,tw=tip.offsetWidth;
-    let left=pxX+14; if(left+tw>r.width)left=pxX-tw-14; if(left<2)left=2;
-    tip.style.left=left+"px";
-  }
-  box.addEventListener("mousemove",move);
-  box.addEventListener("mouseleave",()=>{chair.style.display="none";dBuy.style.display="none";dSell.style.display="none";tip.style.display="none";});
-}
-
-async function setRange(r){
-  DET.range=r; const id=DET.id;
-  const w=document.getElementById("chartwrap"); if(!w)return;
-  try{
-    await fetchSeries(id,RANGE_CFG[r].lookback);
-    if(DET.id!==id)return; // user navigated away
-    w.innerHTML=buildChart(seriesForRange(r),r); wireChart(); fillPressure();
-  }catch(e){ w.innerHTML=`<div class="ctitle neg">Could not load price history.</div>`; }
-}
-
 function relatedItems(id){
   const base=MAP[id]; if(!base)return [];
   const stop=new Set(["token","rune","armour","armor","body","boots","gloves","helm","cape","scroll","sword","staff","shield","ring","amulet","the","and","of","set"]);
@@ -3551,19 +3455,23 @@ function alertFor(id){
   const ap=document.getElementById("aPrice"); if(ap)ap.focus();
 }
 // flag flips whose numbers are probably stale/outliers rather than real
+// Explainable confidence for the detail page: a 0–100 score with per-factor
+// reasons, backed by the same tested engine as Best Flips. Keeps ageHigh/ageLow
+// and `low` so existing detail markup still works. These are transparent
+// heuristics, NOT a calibrated probability of a successful trade.
 function confidence(it,p){
-  const nowS=Date.now()/1000;
+  const nowS=Math.floor(Date.now()/1000);
   const ageHigh=p.highTime?nowS-p.highTime:Infinity, ageLow=p.lowTime?nowS-p.lowTime:Infinity;
-  const reasons=[];
-  if(ageHigh>3600||ageLow>3600)reasons.push("one side hasn’t traded in over an hour");
-  if((it.volume||0)<(it.limit||50))reasons.push("very low daily volume");
-  if(it.roi>60)reasons.push("an unusually large spread");
-  return {low:reasons.length>0,reasons,ageHigh,ageLow};
+  const fr=it.fresh?it.fresh.worstRank:RSCalc.itemFreshness(p.highTime,p.lowTime,nowS).worstRank;
+  const act=it.activity||{}, pr=act.pressure1h;
+  const spreadPct=it.low>0?it.gross/it.low*100:0;
+  const risk=RSCalc.riskAssessment({roi:it.roi,dailyVol:it.volume,vol1h:act.vol1h,worstFreshRank:fr,spreadPctOfPrice:spreadPct});
+  const score=RSCalc.confidenceScore({worstFreshRank:fr,dailyVol:it.volume,buyLimit:it.limit,roiAfterTax:it.roi,trend:null,buyShare:pr?pr.buyShare:null,riskScore:risk.score},(SETTINGS&&SETTINGS.confWeights)||null);
+  return {score:score.score,grade:score.grade,factors:score.factors,positives:score.positives,negatives:score.negatives,risk,low:score.score<50,ageHigh,ageLow};
 }
 function freshCls(a){return a>3600?"stale":(a>900?"aging":"");}
 
 async function openDetail(id){
-  DET={id,series:{},range:"1M"};
   const m=MAP[id]||{}; const p=LATEST[id]||{};
   // the item may not be in the filtered live list (dropped by validation, or
   // reached from a MAP-id list) — reconstruct a safe record so the page never crashes
@@ -3571,7 +3479,7 @@ async function openDetail(id){
   if(!it){
     const high=(p.high!=null)?p.high:null, low=(p.low!=null)?p.low:null;
     const gross=(high!=null&&low!=null)?high-low:0;
-    const tax=(high!=null)?RSCalc.geTax(high):0;
+    const tax=(high!=null)?RSCalc.geTax(high,{exempt:RSCalc.isTaxExempt(+id)}):0;
     const profit=(high!=null&&low!=null)?gross-tax:0;
     const roi=(low>0)?profit/low*100:0;
     const limit=m.limit||0, volume=VOLUMES[id]!=null?VOLUMES[id]:0;
@@ -3612,7 +3520,7 @@ async function openDetail(id){
           <span class="badge">Item ID ${id}</span>
           <span class="badge">${gp(it.volume)} traded/day</span>
           <span class="badge">Last traded ${ago(it.last)}</span>
-          ${conf.low?`<span class="badge confbadge" title="${conf.reasons.join('; ')} — may be stale or an outlier, not a reliable flip">⚠ Low confidence</span>`:""}
+          <span class="badge ${gradeClass(conf.grade)}" title="Flip confidence ${conf.score}/100 — see the breakdown below">${conf.score}/100 · ${conf.grade}</span>
         </div>
       </div>
     </div>
@@ -3633,6 +3541,11 @@ async function openDetail(id){
       <div class="flipop">=</div>
       <div class="flipt hl ${conf.low?'dim':''}"><div class="fk">Profit / item</div><div class="fv ${it.profit>=0?'g':'r'}">${it.profit>=0?'+':''}${gp(it.profit)}</div></div>
       <div class="flipt ${conf.low?'dim':''}"><div class="fk">ROI</div><div class="fv ${it.roi>=0?'g':'r'}">${it.roi>=0?'+':''}${it.roi.toFixed(1)}%</div></div>
+    </div>
+    <div class="dconfwrap">
+      <div class="bkh">Flip confidence ${conf.score}/100 · ${conf.grade} <span class="dconf-note">transparent heuristic score · not a calibrated probability</span></div>
+      <div class="dconfgrid">${conf.factors.map(f=>`<div class="bk-f ${f.known?'':'bk-unk'}"><span class="bk-l">${f.label}</span><div class="bk-bar"><i style="width:${Math.round(f.value*100)}%"></i></div><span class="bk-v">${f.known?Math.round(f.value*100)+'%':'n/a'}</span><span class="bk-w">×${(f.weight*100).toFixed(0)}% = ${f.points}</span><span class="bk-note">${f.note}</span></div>`).join("")}</div>
+      ${conf.risk.reasons.length?`<div class="bknote neg">Risk — ${conf.risk.tier} (${conf.risk.score}/100): ${conf.risk.reasons.map(r=>r.msg).join(" · ")}</div>`:`<div class="bknote">Risk — low: no flags.</div>`}
     </div>
     <div class="presswrap" id="pressurebox"></div>
 

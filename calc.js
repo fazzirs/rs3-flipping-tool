@@ -28,6 +28,12 @@
     cap: Infinity      // RS3 has NO per-item cap (OSRS = 5_000_000; not RS3)
   };
 
+  /* Items fully exempt from the RS3 GE 2% tax, beyond the <50gp rule.
+   * Verified against the RS3 wiki: bonds are exempt. Configurable (a Set) so new
+   * exemptions can be added without touching the tax maths. */
+  var EXEMPT_ITEM_IDS = new Set([29492]); // Bond
+  function isTaxExempt(id) { return EXEMPT_ITEM_IDS.has(+id); }
+
   /* Tax withheld by the GE when SELLING one item at `sellPrice`.
    * `opts.exempt` (bool) lets a caller mark a known-exempt item (e.g. a bond)
    * without this module guessing at the exempt list — exemptions beyond the
@@ -692,6 +698,8 @@
   /* ---- exports --------------------------------------------------------- */
   var API = {
     TAX: TAX,
+    EXEMPT_ITEM_IDS: EXEMPT_ITEM_IDS,
+    isTaxExempt: isTaxExempt,
     FRESHNESS_DEFAULTS: FRESHNESS_DEFAULTS,
     CONFIDENCE_WEIGHTS: CONFIDENCE_WEIGHTS,
     geTax: geTax,

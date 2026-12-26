@@ -23,6 +23,19 @@ test("geTax: caller-supplied exemption wins", () => {
   assert.strictEqual(C.geTax(1_000_000, { exempt: true }), 0);
 });
 
+test("isTaxExempt: RS3 Bond (29492) is exempt, normal items are not", () => {
+  assert.strictEqual(C.isTaxExempt(29492), true);
+  assert.strictEqual(C.isTaxExempt("29492"), true); // coerces string ids
+  assert.strictEqual(C.isTaxExempt(2), false);      // Cannonball, taxable
+});
+
+test("geTax: a bond sale is untaxed, but normal taxable items keep the 2% rule", () => {
+  // bond at ~120m: no tax
+  assert.strictEqual(C.geTax(120_000_000, { exempt: C.isTaxExempt(29492) }), 0);
+  // a normal item keeps 2% rounded down
+  assert.strictEqual(C.geTax(120_000_000, { exempt: C.isTaxExempt(2) }), 2_400_000);
+});
+
 test("geTax: non-finite input is safe (returns 0)", () => {
   assert.strictEqual(C.geTax(NaN), 0);
   assert.strictEqual(C.geTax(Infinity), 0);
