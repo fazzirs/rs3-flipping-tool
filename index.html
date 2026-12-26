@@ -258,32 +258,39 @@
   .acttable .name a{cursor:pointer;font-weight:600;vertical-align:middle}
   .acttable .alchrow:hover{background:var(--rowHover);cursor:pointer}
   .bestcount{max-width:1340px;margin:10px auto 0;padding:0 22px;color:var(--muted);font-size:12px}
+  /* Fixed layout + width:100% makes the table always fill its container exactly,
+     so there is NEVER a left-right scrollbar at any width. Cells clip-with-ellipsis
+     rather than forcing the table wider. Responsive hiding below just gives the
+     remaining columns more room on smaller screens. */
+  #bestTable{table-layout:fixed;width:100%;min-width:0}
   #bestTable th{font-size:10.5px}
-  .bestrow td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+  #bestTable th,.bestrow td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bestrow td{padding:8px 7px;border-bottom:1px solid var(--line);vertical-align:middle}
   .bestrow:hover{background:var(--rowHover)}
+  #bestTable th:nth-child(1),.bestrow td:nth-child(1){width:30px}       /* # */
+  #bestTable th:nth-child(2),.bestrow td:nth-child(2){width:16%}        /* Item */
+  /* the expanded breakdown row must not be clipped */
+  .bestexp td{overflow:visible;white-space:normal}
   /* keep the name cell a real table-cell (NOT display:flex, which breaks row
      height + divider-line alignment); align the icon + name inline instead */
-  .bestrow .name{display:table-cell;white-space:nowrap;vertical-align:middle}
+  .bestrow .name{display:table-cell;white-space:nowrap;vertical-align:middle;min-width:0}
   .bestrow .name img{width:22px;height:22px;object-fit:contain;vertical-align:middle;margin-right:8px}
   .bestrow .name a{cursor:pointer;font-weight:600;vertical-align:middle}
   .v1h{color:var(--muted);font-size:10px;margin-left:6px}
-  /* Best Flips is a dense 15-column table — drop secondary columns as the window
-     narrows so the essential flip data stays visible without horizontal scrolling,
-     and let the table shrink to fit (no forced min-width) once trimmed. */
-  @media(max-width:1400px){
-    #bestTable th:nth-child(7),#bestTable td:nth-child(7),   /* Profit/item */
-    #bestTable th:nth-child(11),#bestTable td:nth-child(11){display:none} /* /hr */
+  /* dense 15-column table — drop secondary columns as the window narrows so the
+     remaining columns stay readable (the table already never scrolls sideways) */
+  @media(max-width:1550px){
+    #bestTable th:nth-child(7),.bestrow td:nth-child(7),   /* Profit/item */
+    #bestTable th:nth-child(11),.bestrow td:nth-child(11){display:none} /* /hr */
   }
   @media(max-width:1180px){
-    #bestTable{min-width:0}
-    #bestTable th:nth-child(6),#bestTable td:nth-child(6),   /* Capital */
-    #bestTable th:nth-child(10),#bestTable td:nth-child(10), /* Est. fill */
-    #bestTable th:nth-child(12),#bestTable td:nth-child(12){display:none} /* Volume */
-    .bestrow .name a{display:inline-block;vertical-align:middle;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}
+    #bestTable th:nth-child(6),.bestrow td:nth-child(6),   /* Capital */
+    #bestTable th:nth-child(10),.bestrow td:nth-child(10), /* Est. fill */
+    #bestTable th:nth-child(12),.bestrow td:nth-child(12){display:none} /* Volume */
   }
   @media(max-width:960px){
-    #bestTable th:nth-child(13),#bestTable td:nth-child(13), /* Liquidity */
-    #bestTable th:nth-child(14),#bestTable td:nth-child(14){display:none} /* Conf */
+    #bestTable th:nth-child(13),.bestrow td:nth-child(13), /* Liquidity */
+    #bestTable th:nth-child(14),.bestrow td:nth-child(14){display:none} /* Conf */
     .bestctl label,.bestctl input,.bestctl select{min-width:0}
   }
   .confbadge{display:inline-flex;flex-direction:column;align-items:center;min-width:46px;padding:3px 8px;border-radius:7px;font-weight:700;font-size:15px;cursor:pointer;line-height:1.1;border:1px solid transparent}
