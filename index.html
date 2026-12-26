@@ -1387,12 +1387,9 @@ function render(){
   const PART=(SETTINGS&&+SETTINGS.participation>0)?+SETTINGS.participation:0.5;
   function scenCalc(it){
     const windowMin=(fillH!=null)?fillH*60:1440;
-    let sv=RSCalc.sideVolumesForWindow(SHORT5[it.id]||null,SHORT1H[it.id]||null,windowMin,SHORT24H[it.id]||null);
-    // fallback when an item has no recent two-sided data: scale daily volume to the
-    // window (coarser — clearly just an estimate) so participation still applies
-    if(!sv){sv={quieter:(it.volume||0)*(windowMin/1440)};}
-    const pq=RSCalc.practicalQuantity({entryPrice:it.low,buyLimit:it.limit,capitalPerOffer:(stack!==Infinity?stack:0),sideVols:sv,liquidityFactor:PART});
-    it._fillQty=pq.qty; it._scenBound=pq.boundBy;
+    const sv=RSCalc.sideVolumesForWindow(SHORT5[it.id]||null,SHORT1H[it.id]||null,windowMin,SHORT24H[it.id]||null);
+    const r=RSCalc.scenarioFill({entry:it.low,buyLimit:it.limit,stack:(stack!==Infinity?stack:0),windowMin,sideVols:sv,dailyVol:it.volume,participation:PART});
+    it._fillQty=r.qty; it._scenBound=r.boundBy; it._scenBasis=r.basis;
     it._scenPot=it._fillQty>0?it.profit*it._fillQty:0;
   }
 
@@ -3464,10 +3461,10 @@ function confidence(it,p){
   const ageHigh=p.highTime?nowS-p.highTime:Infinity, ageLow=p.lowTime?nowS-p.lowTime:Infinity;
   const fr=it.fresh?it.fresh.worstRank:RSCalc.itemFreshness(p.highTime,p.lowTime,nowS).worstRank;
   const act=it.activity||{}, pr=act.pressure1h;
-  const spreadPct=it.low>0?it.gross/it.low*100:0;
-  const risk=RSCalc.riskAssessment({roi:it.roi,dailyVol:it.volume,vol1h:act.vol1h,worstFreshRank:fr,spreadPctOfPrice:spreadPct});
-  const score=RSCalc.confidenceScore({worstFreshRank:fr,dailyVol:it.volume,buyLimit:it.limit,roiAfterTax:it.roi,trend:null,buyShare:pr?pr.buyShare:null,riskScore:risk.score},(SETTINGS&&SETTINGS.confWeights)||null);
-  return {score:score.score,grade:score.grade,factors:score.factors,positives:score.positives,negatives:score.negatives,risk,low:score.score<50,ageHigh,ageLow};
+  const d=RSCalc.detailConfidence({worstFreshRank:fr,dailyVol:it.volume,buyLimit:it.limit,roi:it.roi,
+    vol1h:act.vol1h,buyShare:pr?pr.buyShare:null,spreadPct:it.low>0?it.gross/it.low*100:0,
+    weights:(SETTINGS&&SETTINGS.confWeights)||null});
+  return Object.assign({ageHigh,ageLow},d);
 }
 function freshCls(a){return a>3600?"stale":(a>900?"aging":"");}
 

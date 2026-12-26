@@ -695,6 +695,43 @@
     };
   }
 
+  /* ---- Finder scenario sizing (pure core of scenCalc) ------------------ *
+   * Realistic fillable quantity for a cash-stack + fill-window scenario, using
+   * the quiet-side volume when available and a conservative daily-scaled fallback
+   * when an item has no recent two-sided data. Always applies the participation
+   * factor so we never assume the full market is ours.
+   *   ctx = { entry, buyLimit, stack, windowMin, sideVols, dailyVol, participation } */
+  function scenarioFill(ctx) {
+    ctx = ctx || {};
+    var part = (ctx.participation > 0) ? ctx.participation : 0.5;
+    var sv = ctx.sideVols, basis = "window";
+    if (!sv) { // no recent two-sided data: scale daily volume to the window (coarser estimate)
+      sv = { quieter: num(ctx.dailyVol) * ((ctx.windowMin || 1440) / 1440) };
+      basis = "daily-fallback";
+    }
+    var pq = practicalQuantity({
+      entryPrice: ctx.entry, buyLimit: ctx.buyLimit,
+      capitalPerOffer: (ctx.stack && isFinite(ctx.stack) && ctx.stack > 0) ? ctx.stack : 0,
+      sideVols: sv, liquidityFactor: part
+    });
+    return { qty: pq.qty, boundBy: pq.boundBy, basis: basis, participation: part, caps: pq.caps };
+  }
+
+  /* ---- Detail-page confidence (pure core of confidence()) -------------- *
+   * Combines the risk tier and the 0–100 explainable score for one item.
+   * DOM-free so it can be unit-tested; the detail page just renders .factors.
+   *   ctx = { worstFreshRank, dailyVol, buyLimit, roi, vol1h, buyShare, spreadPct, trend, weights } */
+  function detailConfidence(ctx) {
+    ctx = ctx || {};
+    var risk = riskAssessment({ roi: ctx.roi, dailyVol: ctx.dailyVol, vol1h: ctx.vol1h, worstFreshRank: ctx.worstFreshRank, spreadPctOfPrice: ctx.spreadPct });
+    var score = confidenceScore({
+      worstFreshRank: ctx.worstFreshRank, dailyVol: ctx.dailyVol, buyLimit: ctx.buyLimit,
+      roiAfterTax: ctx.roi, trend: (ctx.trend == null ? null : ctx.trend),
+      buyShare: (ctx.buyShare == null ? null : ctx.buyShare), riskScore: risk.score
+    }, ctx.weights || null);
+    return { score: score.score, grade: score.grade, factors: score.factors, positives: score.positives, negatives: score.negatives, risk: risk, low: score.score < 50 };
+  }
+
   /* ---- exports --------------------------------------------------------- */
   var API = {
     TAX: TAX,
@@ -726,7 +763,9 @@
     fillTimeEstimate: fillTimeEstimate,
     anomalyCheck: anomalyCheck,
     allocateSlots: allocateSlots,
-    backtestFlips: backtestFlips
+    backtestFlips: backtestFlips,
+    scenarioFill: scenarioFill,
+    detailConfidence: detailConfidence
   };
 
   if (typeof module !== "undefined" && module.exports) module.exports = API; // Node (tests)
