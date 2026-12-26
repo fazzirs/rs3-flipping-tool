@@ -307,6 +307,32 @@
   var FILL_WINDOWS = [5, 15, 30, 60, 240]; // minutes: 5m, 15m, 30m, 1h, 4h
   var DEFAULT_LIQUIDITY_FACTOR = 0.5;      // rs3.exchange's 50% of the quieter side
 
+  /* Fill-estimation profiles — how much of the market you assume you capture and
+   * how much to shave prices for realistic (not theoretical) fills. These are
+   * configurable ASSUMPTIONS for testing, NOT measured probabilities.
+   *   liqFactor: share of the quieter side's volume you assume you can take
+   *   haircut:   per-side base price shave (on top of staleness/volatility) so
+   *              EXPECTED profit sits below the theoretical full-spread figure
+   *   fillMult:  multiplier applied to estimated fill time (more cautious = slower) */
+  var FILL_PROFILES = {
+    conservative: { liqFactor: 0.25, haircut: 0.02, fillMult: 1.5, label: "Conservative" },
+    normal:       { liqFactor: 0.5,  haircut: 0.01, fillMult: 1.0, label: "Normal" },
+    aggressive:   { liqFactor: 0.8,  haircut: 0.0,  fillMult: 0.75, label: "Aggressive" }
+  };
+  /* Realistic per-item profit for a profile. Aggressive = full theoretical spread;
+   * others shave prices (via conservativeFlip) so expected < theoretical. Returns
+   * {profit, buyAt, sellAt, theoretical, assumptions}. */
+  function expectedFlip(buy, sell, ctx) {
+    ctx = ctx || {};
+    var theo = theoreticalFlip(buy, sell, { exempt: ctx.exempt });
+    var prof = FILL_PROFILES[ctx.profile] || FILL_PROFILES.normal;
+    if (ctx.profile === "aggressive") {
+      return { profit: theo.profit, buyAt: buy, sellAt: sell, roi: theo.roi, theoretical: theo.profit, assumptions: { profile: "aggressive", perSideHaircut: 0 } };
+    }
+    var c = conservativeFlip({ buy: buy, sell: sell, worstFreshRank: ctx.worstFreshRank, volatility: ctx.volatility, baseHaircut: prof.haircut, exempt: ctx.exempt });
+    return { profit: c.profit, buyAt: c.buyAt, sellAt: c.sellAt, roi: c.roi, theoretical: theo.profit, assumptions: c.assumptions };
+  }
+
   function sideVolumesForWindow(m5, h1, windowMin, h24) {
     // instabuy = highPriceVolume (fills your SELL), instasell = lowPriceVolume (fills your BUY)
     function scaled(rec, perUnitMinutes, basis) {
@@ -684,6 +710,8 @@
     clamp01: clamp01,
     FILL_WINDOWS: FILL_WINDOWS,
     DEFAULT_LIQUIDITY_FACTOR: DEFAULT_LIQUIDITY_FACTOR,
+    FILL_PROFILES: FILL_PROFILES,
+    expectedFlip: expectedFlip,
     ANOMALY_DEFAULTS: ANOMALY_DEFAULTS,
     sideVolumesForWindow: sideVolumesForWindow,
     practicalQuantity: practicalQuantity,

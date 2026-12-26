@@ -28,6 +28,32 @@ test("conservativeFlip: bad input returns nulls", () => {
   assert.strictEqual(C.conservativeFlip({ buy: 0, sell: 1200 }).profit, null);
 });
 
+/* ---- fill-estimation profiles ---- */
+test("expectedFlip: aggressive = full theoretical spread", () => {
+  const theo = C.theoreticalFlip(1000, 1200);
+  const agg = C.expectedFlip(1000, 1200, { profile: "aggressive" });
+  assert.strictEqual(agg.profit, theo.profit);
+  assert.strictEqual(agg.buyAt, 1000);
+  assert.strictEqual(agg.sellAt, 1200);
+  assert.strictEqual(agg.theoretical, theo.profit);
+});
+
+test("expectedFlip: conservative < normal < aggressive (expected profit ordering)", () => {
+  const ctx = { worstFreshRank: 0 };
+  const cons = C.expectedFlip(1000, 1200, Object.assign({ profile: "conservative" }, ctx));
+  const norm = C.expectedFlip(1000, 1200, Object.assign({ profile: "normal" }, ctx));
+  const agg = C.expectedFlip(1000, 1200, Object.assign({ profile: "aggressive" }, ctx));
+  assert.ok(cons.profit < norm.profit, "conservative shaves more than normal");
+  assert.ok(norm.profit < agg.profit, "normal shaves more than aggressive");
+  // all expose the same theoretical ceiling
+  assert.strictEqual(cons.theoretical, agg.theoretical);
+});
+
+test("FILL_PROFILES: capture factor rises with aggressiveness", () => {
+  assert.ok(C.FILL_PROFILES.conservative.liqFactor < C.FILL_PROFILES.normal.liqFactor);
+  assert.ok(C.FILL_PROFILES.normal.liqFactor < C.FILL_PROFILES.aggressive.liqFactor);
+});
+
 /* ---- capital efficiency ---- */
 test("capitalEfficiency: practical qty capped by the lower of limit and flow", () => {
   // buy limit 100, but only 24000/day -> 4h flow = 4000; limit wins

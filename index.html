@@ -880,7 +880,14 @@
           <option value="8" selected>8 (members)</option>
         </select>
       </label>
-      <label>Liquidity factor<input type="number" id="bestLiqFactor" value="0.5" min="0.05" max="1" step="0.05" title="Share of the quieter side's volume you assume you can capture (RS3.Exchange default 0.5)"></label>
+      <label>Fill profile
+        <select id="bestProfile" title="How cautious to be: Conservative assumes smaller fills + shaves prices for realistic (not theoretical) profit; Aggressive assumes you capture more of the market at the full spread">
+          <option value="conservative">Conservative</option>
+          <option value="normal" selected>Normal</option>
+          <option value="aggressive">Aggressive</option>
+        </select>
+      </label>
+      <label>Liquidity factor<input type="number" id="bestLiqFactor" value="0.5" min="0.05" max="1" step="0.05" title="Share of the quieter side's volume you assume you can capture. Set by the fill profile; override here if you like"></label>
       <label>Sort
         <select id="bestSort">
           <option value="profitOffer">Profit / offer</option>
@@ -909,7 +916,7 @@
         <th title="Place your SELL offer here (instabuy price)">Sell @</th>
         <th title="Suggested quantity = MIN(buy limit, capital per slot ÷ buy price, liquidity factor × quieter-side volume in the fill window)">Qty</th>
         <th title="Capital needed for this one offer">Capital</th>
-        <th title="Profit per item after 2% tax">Profit/item</th>
+        <th title="Expected profit per item after tax under the chosen fill profile (hover a cell for the theoretical full-spread figure)">Profit/item</th>
         <th title="Profit for the whole offer after tax (what this slot makes)">Profit/offer</th>
         <th title="Return on the capital this offer ties up">ROI</th>
         <th title="Estimated time for buy + sell to fill, from recent activity (an estimate)">Est. fill</th>
@@ -3029,18 +3036,25 @@ function liqLabelFor(quieter,qty){
 // Full RS3X analysis for one item given {capitalPerOffer, fillWindow, liquidityFactor}.
 function rs3xPlan(it,o){
   const entry=it.low, exit=it.high;
+  const fr=it.fresh?it.fresh.worstRank:null;
   const m5=SHORT5[it.id]||null, h1=SHORT1H[it.id]||null, h24=SHORT24H[it.id]||null;
   const sv=RSCalc.sideVolumesForWindow(m5,h1,o.fillWindow,h24);
   const pq=RSCalc.practicalQuantity({entryPrice:entry,buyLimit:it.limit,capitalPerOffer:o.capitalPerOffer,sideVols:sv,liquidityFactor:o.liqFactor});
   const qty=pq.qty;
-  const profitPerItem=it.profit;                 // after-tax, from build()
+  // EXPECTED profit under the chosen fill profile (aggressive = theoretical spread;
+  // conservative/normal shave prices so expected sits below theoretical).
+  const exp=RSCalc.expectedFlip(entry,exit,{profile:o.profile,worstFreshRank:fr});
+  const profitPerItem=exp.profit;                // realistic/expected, after tax
+  const theoreticalPerItem=it.profit;            // full-spread theoretical, after tax
   const profitPerOffer=profitPerItem*qty;
-  const capitalNeeded=entry*qty;
+  const capitalNeeded=exp.buyAt*qty;             // realistic buy price
   const roi=capitalNeeded>0?profitPerOffer/capitalNeeded*100:0;
-  const ft=RSCalc.fillTimeEstimate(qty,sv,o.fillWindow);
+  const prof=RSCalc.FILL_PROFILES[o.profile]||RSCalc.FILL_PROFILES.normal;
+  const ftRaw=RSCalc.fillTimeEstimate(qty,sv,o.fillWindow);
+  const mul=v=>(v==null||!isFinite(v))?v:v*prof.fillMult;
+  const ft={buyMinutes:mul(ftRaw.buyMinutes),sellMinutes:mul(ftRaw.sellMinutes),totalMinutes:mul(ftRaw.totalMinutes)};
   const totalH=(ft.totalMinutes!=null&&isFinite(ft.totalMinutes))?ft.totalMinutes/60:null;
   const profitPerHour=(totalH&&totalH>0)?profitPerOffer/totalH:null;
-  const fr=it.fresh?it.fresh.worstRank:null;
   const anomaly=RSCalc.anomalyCheck({entry,exit,avgLow24h:h24?h24.avgLowPrice:null,avgHigh24h:h24?h24.avgHighPrice:null,roi:it.roi,dailyVol:it.volume,buyLimit:it.limit,
     instabuyRank:it.fresh?it.fresh.instabuy.rank:null,instasellRank:it.fresh?it.fresh.instasell.rank:null});
   // confidence + risk (our enhancement layer)
@@ -3048,7 +3062,7 @@ function rs3xPlan(it,o){
   const spreadPct=entry>0?it.gross/entry*100:0;
   const risk=RSCalc.riskAssessment({roi:it.roi,dailyVol:it.volume,vol1h:act.vol1h,worstFreshRank:fr,spreadPctOfPrice:spreadPct});
   const conf=RSCalc.confidenceScore({worstFreshRank:fr,dailyVol:it.volume,buyLimit:it.limit,roiAfterTax:roi,trend:null,buyShare:pr?pr.buyShare:null,riskScore:risk.score},(SETTINGS&&SETTINGS.confWeights)||null);
-  return {it,entry,exit,sv,pq,qty,profitPerItem,profitPerOffer,capitalNeeded,roi,ft,profitPerHour,anomaly,risk,conf};
+  return {it,entry,exit,sv,pq,qty,profitPerItem,theoreticalPerItem,profitPerOffer,capitalNeeded,roi,ft,profitPerHour,anomaly,risk,conf};
 }
 function gradeClass(g){return g==="Excellent"?"g-exc":g==="Good"?"g-good":g==="Risky"?"g-risk":"g-avoid";}
 function riskClass(t){return "rk-"+t;}
@@ -3059,6 +3073,7 @@ function readBestCtl(){
     capital:+(g("bestCapital").value||0),
     fillWindow:+(g("bestFill").value||30),
     slots:+(g("bestSlots").value||8),
+    profile:g("bestProfile").value,
     liqFactor:+(g("bestLiqFactor").value||0.5),
     sort:g("bestSort").value,
     minProfit:+(g("bestMinProfit").value||0),
@@ -3074,7 +3089,7 @@ function renderBest(){
   if(!items||!items.length){wrap.innerHTML=`<tr><td colspan="15" class="loader">Waiting for live data…</td></tr>`;return;}
   const c=readBestCtl();
   const perSlot=(c.capital>0&&c.slots>0)?c.capital/c.slots:0;  // RS3X: equal share per slot
-  const o={capitalPerOffer:perSlot,fillWindow:c.fillWindow,liqFactor:c.liqFactor};
+  const o={capitalPerOffer:perSlot,fillWindow:c.fillWindow,liqFactor:c.liqFactor,profile:c.profile};
   let anomCount=0, noData=0;
   let rows=[];
   for(const it of items){
@@ -3120,7 +3135,7 @@ function renderBest(){
       <td class="mono c-high" title="${gp(it.high)} gp">${abbr(it.high)}${it.fresh?freshDot(it.fresh.instabuy,"Instabuy"):""}</td>
       <td class="mono" title="bound by ${a.pq.boundBy}">${abbr(a.qty)}</td>
       <td class="mono mut" title="${gp(a.capitalNeeded)} gp">${abbr(a.capitalNeeded)}</td>
-      <td class="mono mut" title="${gp(a.profitPerItem)} gp after tax">${abbr(a.profitPerItem)}</td>
+      <td class="mono mut" title="Expected ${gp(a.profitPerItem)} gp/item after tax (${c.profile} profile) · theoretical full-spread ${gp(a.theoreticalPerItem)} gp">${abbr(a.profitPerItem)}</td>
       <td class="mono"><b class="pos">${abbr(a.profitPerOffer)}</b></td>
       <td class="mono">${a.roi.toFixed(1)}%</td>
       <td class="mono mut" title="buy ~${fmtMins(a.ft.buyMinutes)} · sell ~${fmtMins(a.ft.sellMinutes)}">${fmtMins(a.ft.totalMinutes)}</td>
@@ -3166,6 +3181,11 @@ function renderSlotSummary(rows,c){
 ["bestCapital","bestFill","bestSlots","bestLiqFactor","bestSort","bestMinProfit","bestMinVol","bestHighVol","bestF2P","bestShowAnom"].forEach(id=>{
   const el=document.getElementById(id); if(el)el.addEventListener("input",()=>{if(curView==="best")renderBest();});
 });
+// picking a fill profile sets the liquidity-factor default (still overridable)
+(()=>{const p=document.getElementById("bestProfile");if(p)p.addEventListener("change",()=>{
+  const prof=RSCalc.FILL_PROFILES[p.value]; if(prof)document.getElementById("bestLiqFactor").value=prof.liqFactor;
+  if(curView==="best")renderBest();
+});})();
 
 /* ---------- Market Activity (RS3X plan P6) ---------- */
 // total gp changing hands, from the whole-market 5-min trade counts (/24h, /1h)
